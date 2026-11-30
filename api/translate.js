@@ -1,4 +1,5 @@
-// POST /api/translate  { text, target: "en" | "zh" | "ms" | "ta" }  ->  { translation }
+// POST /api/translate  { text, target: "en" | "zh" | "ms" | "ta", source?: same codes }  ->  { translation }
+// "source" is optional: voice entry sends the language that was spoken.
 // Translates what the technician typed into the language chosen on the report.
 //
 // Default: MyMemory (https://mymemory.translated.net) - free, no account or key needed.
@@ -26,6 +27,7 @@ export default async function handler(req, res) {
     return res.status(405).json({ error: "Method not allowed" });
   }
   const { text, target } = req.body || {};
+  const source = Object.hasOwn(LANGUAGES, req.body?.source) ? req.body.source : null;
   if (typeof text !== "string" || !Object.hasOwn(LANGUAGES, target)) {
     return res.status(400).json({ error: "Send { text, target } with target en, zh, ms or ta." });
   }
@@ -42,7 +44,7 @@ export default async function handler(req, res) {
   try {
     const translation = process.env.ANTHROPIC_API_KEY
       ? await translateWithClaude(text, target)
-      : await translateWithMyMemory(text, target);
+      : await translateWithMyMemory(text, target, source);
     return res.status(200).json({ translation });
   } catch (error) {
     if (error instanceof TranslateError) return res.status(error.status).json({ error: error.message });
@@ -91,9 +93,9 @@ function chunks(text) {
   return out;
 }
 
-async function myMemoryPiece(piece, target) {
+async function myMemoryPiece(piece, target, knownSource) {
   if (!piece.trim()) return piece;
-  const source = sourceLanguage(piece);
+  const source = knownSource ? LANGUAGES[knownSource].mymemory : sourceLanguage(piece);
   const targetCode = LANGUAGES[target].mymemory;
   if (source === targetCode) return piece; // already in that language
 
@@ -120,10 +122,10 @@ async function myMemoryPiece(piece, target) {
   throw new TranslateError(502, "The free translation service could not translate this text.");
 }
 
-async function translateWithMyMemory(text, target) {
+async function translateWithMyMemory(text, target, knownSource) {
   let out = "";
   // One request at a time: friendlier to the free service.
-  for (const { piece, sep } of chunks(text)) out += sep + (await myMemoryPiece(piece, target));
+  for (const { piece, sep } of chunks(text)) out += sep + (await myMemoryPiece(piece, target, knownSource));
   return out;
 }
 

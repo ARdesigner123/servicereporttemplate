@@ -38,6 +38,29 @@
   .translating { animation: mq-pulse 1s ease-in-out infinite; }
   @keyframes mq-pulse { 50% { opacity: .45; } }
 
+  /* Voice entry */
+  .prob-item, .r-line td { position: relative; }
+  textarea.has-mic, input.has-mic { padding-right: 40px; }
+  .mic {
+    position: absolute; right: 4px; top: 0; width: 32px; height: 32px; padding: 0; border-radius: 50%;
+    border: 1px solid #b9c2cc; background: #fff; color: var(--accent); cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .r-line .mic { top: 50%; transform: translateY(-50%); }
+  .mic:hover { border-color: var(--accent); }
+  .mic.rec { background: #e5484d; border-color: #e5484d; color: #fff; animation: mq-pulse 1s ease-in-out infinite; }
+  .mic-menu {
+    position: absolute; z-index: 40; background: #fff; border: 1px solid #ccd3da; border-radius: 8px;
+    box-shadow: 0 6px 20px rgba(0,0,0,.18); padding: 6px; min-width: 180px;
+  }
+  .mic-menu-title { font-size: 12px; color: #5d6b7a; padding: 4px 8px 6px; }
+  .mic-menu button {
+    display: block; width: 100%; text-align: left; border: 0; background: transparent; border-radius: 6px;
+    font: 15px var(--font); padding: 9px 10px; cursor: pointer; color: var(--ink);
+  }
+  .mic-menu button:hover, .mic-menu button:focus { background: #eef5fc; outline: none; }
+  .mic-menu button.on { font-weight: bold; color: var(--accent); }
+
   /* ---------- A4 sheet ---------- */
   .sheet {
     width: 100%; max-width: 794px; margin: 16px auto; background: #fff;
@@ -55,7 +78,7 @@
   .title-row h1 { white-space: nowrap; flex-shrink: 0; }
   html:not([lang="en"]) .title-row h1 { white-space: normal; flex: 1 1 0; min-width: 0; }
   .ref-lbl { font-size: 11px; font-weight: bold; white-space: nowrap; margin-right: 6px; }
-  .ref input[type=text], .ref .pdf-val { flex: 0 0 auto; width: 11ch; font-weight: bold; padding: 6px 0; min-width: 0; }
+  .ref input[type=text], .ref .pdf-val { flex: 0 0 auto; width: 12.5ch; font-weight: bold; padding: 6px 0; min-width: 0; }
 
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   td { border: 1.2px solid var(--line); vertical-align: top; padding: 4px 6px; font-size: var(--label); }
@@ -166,13 +189,21 @@
     input[type=text], input[type=tel], textarea, select { font-size: 16px; } /* stops iOS zoom */
     .job label { margin-left: 10px; display: flex; margin-top: 6px; }
     .canvas-wrap { height: 55vh; }
+    .mic { width: 38px; height: 38px; }
+    /* Phones: the toolbar scrolls away; status messages float at the bottom instead. */
+    .toolbar { position: static; }
+    .status {
+      position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 30; background: #fff;
+      border: 1px solid #ccd3da; border-radius: 10px; padding: 10px 12px; box-shadow: 0 6px 20px rgba(0,0,0,.18);
+    }
+    textarea.has-mic, input.has-mic { padding-right: 46px; }
   }
 
   /* ---------- Print / Save as PDF ---------- */
   @page { size: A4; margin: 8mm 11mm; }
   @media print {
     html, body { background: #fff; }
-    .toolbar, .modal, .sig-clear, .tap, .no-print, .ref-cal { display: none !important; }
+    .toolbar, .modal, .sig-clear, .tap, .no-print, .ref-cal, .mic, .mic-menu { display: none !important; }
     .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; }
     .field:focus, .field:hover { background: transparent; }
     select { appearance: none; -webkit-appearance: none; }
@@ -206,7 +237,7 @@
   <button class="primary" id="btnPdf" data-i18n="btnPdf">Download PDF</button>
   <button id="btnPrint" data-i18n="btnPrint">Print</button>
   <button id="btnNew" data-i18n="btnNew">New Report</button>
-  <div class="hint"><span data-i18n="hint">Your work is saved automatically on this device. Fill in the form, then press Download PDF. Tap a signature box to sign with your finger, stylus or mouse.</span> <span data-i18n="hintTranslate"></span></div>
+  <div class="hint"><span data-i18n="hint">Your work is saved automatically on this device. Fill in the form, then press Download PDF. Tap a signature box to sign with your finger, stylus or mouse.</span> <span data-i18n="hintTranslate"></span> <span data-i18n="hintVoice" id="hintVoice" hidden></span></div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 </div>
 
@@ -668,7 +699,7 @@
       d.textContent = v;
       el.replaceWith(d);
     });
-    copy.querySelectorAll(".sig-clear, .tap, .ref-cal, .missing").forEach((e) => e.classList.contains("missing") ? e.classList.remove("missing") : e.remove());
+    copy.querySelectorAll(".sig-clear, .tap, .ref-cal, .mic, .missing").forEach((e) => e.classList.contains("missing") ? e.classList.remove("missing") : e.remove());
     copy.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
     return copy;
   }
@@ -822,6 +853,22 @@
     return true;
   }
 
+  async function requestTranslation(text, target, source) {
+    let r;
+    try {
+      r = await fetch("/api/translate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(source ? { text, target, source } : { text, target }),
+      });
+    } catch (e) {
+      throw new Error("No connection to the translation service.");
+    }
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok || typeof body.translation !== "string") throw new Error(body.error || "Server error " + r.status + ".");
+    return body.translation;
+  }
+
   // Resolves to "" when done (or nothing to do), or to an error message.
   function translateField(el) {
     if (!needsTranslation(el)) return Promise.resolve("");
@@ -829,21 +876,11 @@
     el.classList.add("translating");
     const job = (async () => {
       try {
-        let r;
-        try {
-          r = await fetch("/api/translate", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text, target }),
-          });
-        } catch (e) {
-          return "No connection to the translation service.";
-        }
-        const body = await r.json().catch(() => ({}));
-        if (!r.ok || typeof body.translation !== "string") return body.error || "Server error " + r.status + ".";
+        let translation;
+        try { translation = await requestTranslation(text, target); } catch (e) { return e.message; }
         // Only replace the text if the user has not changed it (or the language) meanwhile.
         if (el.value === text && lang === target) {
-          el.value = body.translation;
+          el.value = translation;
           if (el.tagName === "TEXTAREA") autoGrow(el);
           translatedFor[el.id] = { lang: target, value: el.value };
           save();
@@ -882,6 +919,10 @@
     sel.options[0].text = t("selectCustomer");
     sel.options[sel.options.length - 1].text = t("otherCustomer");
     langSel.parentElement.title = t("language");
+    document.querySelectorAll(".mic").forEach((b) => {
+      const label = b.classList.contains("rec") ? t("micStop") : t("micTitle");
+      b.title = label; b.setAttribute("aria-label", label);
+    });
     Object.keys(signatures).forEach(renderSig);
     if (modal.classList.contains("open") && activeKey) {
       $("sigTitle").textContent = activeKey === "sigMquest" ? t("sigTitleMquest") : t("sigTitleCustomer");
@@ -894,6 +935,145 @@
     // Translate everything already typed into the new language.
     translateFields(TRANSLATABLE.map($));
   });
+
+  /* ---------- Voice entry ---------- */
+  // Uses the browser's built-in speech recognition (Chrome, Edge, Safari; not Firefox).
+  // The user picks the language they will speak; when they finish, the words are added
+  // to the box, translated into the form's language if it is different.
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const VOICE_FIELDS = ["problem", "solution", "cause", "preventive", "remarks1", "remarks2", "materials1", "materials2"];
+  const SPEECH_CODES = { en: "en-SG", zh: "zh-CN", ms: "ms-MY", ta: "ta-IN" };
+  const VOICE_LANG_KEY = "mquest-voice-lang";
+  const MIC_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>';
+  let voiceLang = null;
+  try { const v = localStorage.getItem(VOICE_LANG_KEY); if (SPEECH_CODES[v]) voiceLang = v; } catch (e) {}
+  let rec = null, recField = null;
+
+  const micMenu = document.createElement("div");
+  micMenu.className = "mic-menu";
+  micMenu.hidden = true;
+  micMenu.setAttribute("role", "menu");
+  document.body.appendChild(micMenu);
+
+  function closeMicMenu() { micMenu.hidden = true; }
+
+  function openMicMenu(btn, el) {
+    micMenu.innerHTML = `<div class="mic-menu-title">${t("speakIn")}</div>` +
+      Object.keys(SPEECH_CODES).map((c) =>
+        `<button type="button" role="menuitem" data-lang="${c}" class="${c === voiceLang ? "on" : ""}">${LANG_NAMES[c] || c}</button>`).join("");
+    micMenu.hidden = false;
+    const r = btn.getBoundingClientRect();
+    const left = window.scrollX + r.right - micMenu.offsetWidth;
+    micMenu.style.left = Math.max(window.scrollX + 8, Math.min(left, window.scrollX + document.documentElement.clientWidth - micMenu.offsetWidth - 8)) + "px";
+    micMenu.style.top = (window.scrollY + r.bottom + 6) + "px";
+    micMenu.onclick = (e) => {
+      const b = e.target.closest("button[data-lang]");
+      if (!b) return;
+      voiceLang = b.dataset.lang;
+      try { localStorage.setItem(VOICE_LANG_KEY, voiceLang); } catch (err) {}
+      closeMicMenu();
+      startVoice(btn, el, voiceLang);
+    };
+    (micMenu.querySelector("button.on") || micMenu.querySelector("button")).focus();
+  }
+  document.addEventListener("click", (e) => { if (!micMenu.hidden && !micMenu.contains(e.target)) closeMicMenu(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMicMenu(); });
+
+  // Adds text to the end of a box. markDone: the box is now fully in the form's language.
+  function appendText(el, text, markDone) {
+    const cur = el.value;
+    const sep = !cur || /\s$/.test(cur) || lang === "zh" ? "" : " ";
+    el.value = cur + sep + text;
+    if (el.tagName === "TEXTAREA") autoGrow(el);
+    el.classList.remove("missing");
+    if (markDone) translatedFor[el.id] = { lang, value: el.value };
+    save();
+  }
+
+  function insertSpoken(el, text, spoken) {
+    const target = lang;
+    if (spoken === target) { appendText(el, text, true); setStatus(""); return; }
+    el.classList.add("translating");
+    setStatus(t("translating"), "busy");
+    const job = (async () => {
+      try {
+        const translation = await requestTranslation(text, target, spoken);
+        appendText(el, translation, lang === target);
+        setStatus(t("translated"), "ok", 3000);
+      } catch (err) {
+        appendText(el, text, false); // keep what was said, so nothing is lost
+        setStatus(t("translateFailed", { error: err.message }), "err");
+      } finally {
+        el.classList.remove("translating");
+      }
+    })();
+    pendingTranslations.add(job);
+    job.finally(() => pendingTranslations.delete(job));
+  }
+
+  function startVoice(btn, el, spoken) {
+    if (rec) { try { rec.abort(); } catch (e) {} }
+    const r = new SpeechRec();
+    r.lang = SPEECH_CODES[spoken];
+    r.continuous = true;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
+    rec = r; recField = el;
+    let finalText = "", errorCode = "";
+    const listening = () => t("listening", { spoken: LANG_NAMES[spoken] || spoken });
+    btn.classList.add("rec");
+    btn.title = t("micStop");
+    btn.setAttribute("aria-pressed", "true");
+    setStatus(listening(), "busy");
+
+    r.onresult = (e) => {
+      let interim = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        const res = e.results[i];
+        if (res.isFinal) finalText += res[0].transcript + (spoken === "zh" ? "" : " ");
+        else interim += res[0].transcript;
+      }
+      setStatus(listening() + "  “" + (finalText + interim).trim() + "”", "busy");
+    };
+    r.onerror = (e) => { errorCode = e.error || "unknown"; };
+    r.onend = () => {
+      btn.classList.remove("rec");
+      btn.title = t("micTitle");
+      btn.setAttribute("aria-pressed", "false");
+      if (rec === r) { rec = null; recField = null; }
+      const text = finalText.trim();
+      if (text) { insertSpoken(el, text, spoken); return; }
+      const messages = {
+        "not-allowed": t("micDenied"), "service-not-allowed": t("micDenied"),
+        "audio-capture": t("micNone"), "network": t("voiceNetwork"),
+        "language-not-supported": t("voiceLangUnsupported", { spoken: LANG_NAMES[spoken] || spoken }),
+      };
+      if (errorCode === "aborted") setStatus("");
+      else setStatus(messages[errorCode] || t("noSpeech"), "err");
+    };
+    try { r.start(); } catch (err) { r.onend(); }
+  }
+
+  if (SpeechRec) {
+    $("hintVoice").hidden = false;
+    VOICE_FIELDS.forEach((id) => {
+      const el = $(id);
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "mic";
+      btn.innerHTML = MIC_SVG;
+      btn.title = t("micTitle");
+      btn.setAttribute("aria-label", t("micTitle"));
+      btn.setAttribute("aria-pressed", "false");
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        if (rec && recField === el) { rec.stop(); return; } // tap again to finish
+        openMicMenu(btn, el);
+      });
+      el.classList.add("has-mic");
+      (el.closest(".prob-item") || el.parentElement).appendChild(btn);
+    });
+  }
 
   /* ---------- Init ---------- */
   load();

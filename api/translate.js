@@ -60,11 +60,29 @@ export default async function handler(req, res) {
 const MAX_QUERY_BYTES = 450; // MyMemory allows 500 per request; keep a margin
 const byteLen = (s) => Buffer.byteLength(s, "utf8");
 
+// Common Malay words that are not English words. Used to tell Malay from English,
+// since both are written in the same letters.
+const MALAY_WORDS = new Set(("yang dan di ke dari ini itu tidak tak tiada bukan sangat amat dengan untuk ada " +
+  "saya kami kita mereka dia anda awak sudah telah belum akan boleh perlu harus mesti pada dalam oleh " +
+  "kerana sebab juga lagi sini sana situ sebelum selepas semasa supaya tetapi tapi atau jika kalau " +
+  "rosak baik sedap makan makanan minum tukar ganti periksa semak bocor rumah kerja pekerja hari esok " +
+  "semalam masalah sistem pam lampu pintu bilik tingkat bekalan elektrik kabel suis wayar baru lama " +
+  "tidak berfungsi berfungsi dibaiki membaiki diganti menukar memeriksa diperiksa dipasang memasang " +
+  "punca penyelesaian tindakan pencegahan bahan catatan pelanggan juruteknik terima kasih selamat").split(" "));
+
+function looksMalay(text) {
+  const words = text.toLowerCase().match(/[a-z]+/g) || [];
+  if (!words.length) return false;
+  const hits = words.filter((w) => MALAY_WORDS.has(w)).length;
+  return hits >= 2 || (hits === 1 && hits / words.length >= 0.34);
+}
+
 // Chinese and Tamil are recognised by their letters (more reliable than the
-// service's auto-detect). Latin-letter text (English or Malay) is auto-detected.
+// service's auto-detect). Malay is recognised by common words; other text is auto-detected.
 function sourceLanguage(text) {
   if (/[一-鿿㐀-䶿]/.test(text)) return "zh-CN";
   if (/[஀-௿]/.test(text)) return "ta";
+  if (looksMalay(text)) return "ms";
   return "Autodetect";
 }
 
@@ -132,7 +150,11 @@ async function myMemoryPiece(piece, target, knownSource, deadline) {
   const status = Number(data && data.responseStatus);
   const details = String((data && data.responseDetails) || "");
   if (status === 200 && data.responseData && typeof data.responseData.translatedText === "string") {
-    return data.responseData.translatedText;
+    // MyMemory's top answer is sometimes a wrong entry that someone saved in its shared
+    // memory (e.g. Tamil "Hello, how are you?" came back as unrelated Hindi slang).
+    // Its machine translation is listed among the matches as "MT!": prefer that one.
+    const mt = (data.matches || []).find((m) => m && m["created-by"] === "MT!" && typeof m.translation === "string" && m.translation.trim());
+    return mt ? mt.translation : data.responseData.translatedText;
   }
   // Text already in the target language comes back as this "error": keep it as typed.
   if (/TWO DISTINCT LANGUAGES/i.test(details)) return piece;

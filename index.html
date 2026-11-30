@@ -843,13 +843,30 @@
                         "materials1", "materials2", "desigMquest", "desigCustomer"];
   const pendingTranslations = new Set();
 
+  // Common Malay words that are not English words. Used to tell Malay from English,
+  // since both are written in the same letters.
+  const MALAY_WORDS = new Set(("yang dan di ke dari ini itu tidak tak tiada bukan sangat amat dengan untuk ada " +
+    "saya kami kita mereka dia anda awak sudah telah belum akan boleh perlu harus mesti pada dalam oleh " +
+    "kerana sebab juga lagi sini sana situ sebelum selepas semasa supaya tetapi tapi atau jika kalau " +
+    "rosak baik sedap makan makanan minum tukar ganti periksa semak bocor rumah kerja pekerja hari esok " +
+    "semalam masalah sistem pam lampu pintu bilik tingkat bekalan elektrik kabel suis wayar baru lama " +
+    "tidak berfungsi berfungsi dibaiki membaiki diganti menukar memeriksa diperiksa dipasang memasang " +
+    "punca penyelesaian tindakan pencegahan bahan catatan pelanggan juruteknik terima kasih selamat").split(" "));
+
+  function looksMalay(text) {
+    const words = text.toLowerCase().match(/[a-z]+/g) || [];
+    if (!words.length) return false;
+    const hits = words.filter((w) => MALAY_WORDS.has(w)).length;
+    return hits >= 2 || (hits === 1 && hits / words.length >= 0.34);
+  }
+
   function needsTranslation(el) {
     const v = el.value;
     if (!v.trim()) return false;
     const done = translatedFor[el.id];
     if (done && done.lang === lang && done.value === v) return false;
-    // In English mode, text in plain Latin letters is already English: no call needed.
-    if (lang === "en" && /^[\x00-\x7F -ÿ‐-…]*$/.test(v)) return false;
+    // In English mode, text in plain Latin letters is English unless it looks like Malay.
+    if (lang === "en" && !looksMalay(v) && /^[\x00-\x7F -ÿ‐-…]*$/.test(v)) return false;
     return true;
   }
 

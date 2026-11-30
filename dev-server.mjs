@@ -1,7 +1,7 @@
 // Local test server: serves the website and runs the /api functions like Vercel does.
 //   npm run dev            (http://localhost:3000)
-// Uses a local Postgres (PGlite) stored in .localdb/ unless DATABASE_URL is set.
-// Without ANTHROPIC_API_KEY, translation runs in mock mode ("[ms] your text").
+// Uses a local Postgres (PGlite) stored in .localdb/ unless SUPABASE_DB_URL is set.
+// Translation uses the free MyMemory service (TRANSLATE_MOCK=1 to fake it offline).
 // Settings can go in .env.local (KEY=value per line).
 
 import http from "node:http";
@@ -20,11 +20,12 @@ if (fs.existsSync(envFile)) {
     if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, "");
   }
 }
-if (!process.env.ANTHROPIC_API_KEY && !process.env.TRANSLATE_MOCK) process.env.TRANSLATE_MOCK = "1";
+// Translation uses the free MyMemory service by default; set TRANSLATE_MOCK=1 to test offline.
 if (!process.env.ADMIN_PASSWORD) process.env.ADMIN_PASSWORD = "localtest";
 
 // --- local database ---
-if (!process.env.DATABASE_URL && !process.env.POSTGRES_URL) {
+const dbUrl = process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL;
+if (!dbUrl) {
   const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite(process.env.LOCAL_DB === "memory" ? undefined : path.join(root, ".localdb"));
   globalThis.__mqLocalQuery = async (text, params = []) => (await db.query(text, params)).rows;
@@ -72,7 +73,7 @@ http.createServer(async (req, res) => {
   }
 }).listen(port, () => {
   console.log(`Service Report dev server: http://localhost:${port}   (records: http://localhost:${port}/admin)`);
-  console.log(`Translation: ${process.env.TRANSLATE_MOCK === "1" ? "MOCK (no ANTHROPIC_API_KEY)" : "Claude API"}`);
-  console.log(`Database: ${!globalThis.__mqLocalQuery ? "DATABASE_URL" : process.env.LOCAL_DB === "memory" ? "local PGlite (in memory)" : "local PGlite (.localdb folder)"}`);
+  console.log(`Translation: ${process.env.TRANSLATE_MOCK === "1" ? "MOCK" : process.env.ANTHROPIC_API_KEY ? "Claude API" : "MyMemory (free)"}`);
+  console.log(`Database: ${dbUrl ? "Postgres at " + dbUrl.replace(/\/\/[^@]*@/, "//***@") : process.env.LOCAL_DB === "memory" ? "local PGlite (in memory)" : "local PGlite (.localdb folder)"}`);
   console.log(`Admin password (local): ${process.env.ADMIN_PASSWORD}`);
 });

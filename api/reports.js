@@ -44,7 +44,7 @@ async function saveReport(req, res) {
   const rows = await query(
     `INSERT INTO service_reports
        (report_uid, ref_no, customer, date_attend, serviced_by, accepted_by, job_type, language, data, pdf_filename, pdf_base64)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10, $11)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text::jsonb, $10, $11)
      ON CONFLICT (report_uid) DO UPDATE SET
        updated_at = now(),
        download_count = service_reports.download_count + 1,
@@ -81,7 +81,7 @@ async function readReports(req, res) {
   if (id != null) {
     if (!/^\d{1,18}$/.test(String(id))) return res.status(400).json({ error: "Invalid id." });
     if (req.query.pdf) {
-      const rows = await query(`SELECT pdf_filename, pdf_base64 FROM service_reports WHERE id = $1`, [id]);
+      const rows = await query(`SELECT pdf_filename, pdf_base64 FROM service_reports WHERE id = $1::bigint`, [id]);
       if (!rows.length || !rows[0].pdf_base64) return res.status(404).json({ error: "No PDF stored for this report." });
       const buf = Buffer.from(rows[0].pdf_base64, "base64");
       const name = (rows[0].pdf_filename || "Service Report.pdf").replace(/[^\w .()-]+/g, "_");
@@ -92,7 +92,7 @@ async function readReports(req, res) {
     const rows = await query(
       `SELECT id, created_at, updated_at, download_count, language, pdf_filename, data,
               (pdf_base64 IS NOT NULL) AS has_pdf
-         FROM service_reports WHERE id = $1`,
+         FROM service_reports WHERE id = $1::bigint`,
       [id]
     );
     if (!rows.length) return res.status(404).json({ error: "Report not found." });

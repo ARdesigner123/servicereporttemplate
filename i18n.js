@@ -79,7 +79,7 @@ window.MQ_I18N = {
 
     missingIntro: "These fields are not filled in yet (highlighted in red):",
     missingAsk: "Download the PDF anyway?",
-    missingRef: "Ref No (MQSR-DD-MM-YYYY, a valid date)",
+    missingRef: "Ref No (MQSR- + 2-digit number + date DDMMYYYY, e.g. MQSR-0130112026)",
     missingJob: "This job is (Warranty / Chargeable / Testing)",
     missingSigMquest: "MQuest signature",
     missingSigCustomer: "Customer signature",
@@ -165,7 +165,7 @@ window.MQ_I18N = {
 
     missingIntro: "以下栏位尚未填写（以红色标示）：",
     missingAsk: "仍要下载 PDF 吗？",
-    missingRef: "参考编号（MQSR-日-月-年，有效日期）",
+    missingRef: "参考编号（MQSR- + 两位数编号 + 日期 DDMMYYYY，例如 MQSR-0130112026）",
     missingJob: "此工作属于（保修 / 收费 / 测试）",
     missingSigMquest: "MQuest 签名",
     missingSigCustomer: "客户签名",
@@ -251,7 +251,7 @@ window.MQ_I18N = {
 
     missingIntro: "Ruangan ini belum diisi (ditanda merah):",
     missingAsk: "Muat turun PDF juga?",
-    missingRef: "No. Rujukan (MQSR-HH-BB-TTTT, tarikh yang sah)",
+    missingRef: "No. Rujukan (MQSR- + nombor 2 digit + tarikh HHBBTTTT, cth. MQSR-0130112026)",
     missingJob: "Kerja ini (Waranti / Bayaran / Pengujian)",
     missingSigMquest: "Tandatangan MQuest",
     missingSigCustomer: "Tandatangan pelanggan",
@@ -337,7 +337,7 @@ window.MQ_I18N = {
 
     missingIntro: "இந்தப் புலங்கள் இன்னும் நிரப்பப்படவில்லை (சிவப்பில் குறிக்கப்பட்டுள்ளன):",
     missingAsk: "இருந்தாலும் PDF-ஐப் பதிவிறக்கவா?",
-    missingRef: "குறிப்பு எண் (MQSR-நாள்-மாதம்-ஆண்டு, சரியான தேதி)",
+    missingRef: "குறிப்பு எண் (MQSR- + 2 இலக்க எண் + தேதி நாள்மாதம்ஆண்டு, எ.கா. MQSR-0130112026)",
     missingJob: "இந்தப் பணி (உத்தரவாதம் / கட்டணம் / சோதனை)",
     missingSigMquest: "MQuest கையொப்பம்",
     missingSigCustomer: "வாடிக்கையாளர் கையொப்பம்",

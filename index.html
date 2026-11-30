@@ -257,7 +257,8 @@
       <span class="ref-lbl" data-i18n="refNo">REF NO:</span>
       <span class="ref-prefix">MQSR-</span>
       <input type="text" id="refNo" class="field" data-save autocomplete="off" inputmode="numeric" maxlength="10"
-             placeholder="DD-MM-YYYY" aria-label="Reference number date, DD-MM-YYYY">
+             placeholder="NNDDMMYYYY" title="2-digit number + date, e.g. 0130112026 = no. 01 on 30/11/2026"
+             aria-label="Reference number: 2-digit number then date DDMMYYYY, e.g. 0130112026">
       <span class="ref-cal" title="Pick a date">&#128197;<input type="date" id="refDatePick" tabindex="-1" aria-label="Pick reference date"></span>
     </div>
   </div>
@@ -586,19 +587,17 @@
   });
   window.addEventListener("resize", () => { if (modal.classList.contains("open") && !hasInk) sizeCanvas(); });
 
-  /* ---------- Reference number: fixed "MQSR-" + DD-MM-YYYY ---------- */
+  /* ---------- Reference number: fixed "MQSR-" + 2-digit number + DDMMYYYY ---------- */
+  // Example: MQSR-0130112026 = report no. 01 on 30/11/2026. The user types "0130112026".
   const REF_PREFIX = "MQSR-";
-  // Keep digits only and add the dashes automatically: 27112026 -> 27-11-2026
+  // Digits only, at most 10.
   function maskRefDate(v) {
-    const d = String(v || "").replace(/\D/g, "").slice(0, 8);
-    if (d.length > 4) return d.slice(0, 2) + "-" + d.slice(2, 4) + "-" + d.slice(4);
-    if (d.length > 2) return d.slice(0, 2) + "-" + d.slice(2);
-    return d;
+    return String(v || "").replace(/\D/g, "").slice(0, 10);
   }
   function isValidRefDate(v) {
-    const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(v || "");
-    if (!m) return false;
-    const day = +m[1], mon = +m[2], yr = +m[3];
+    const m = /^(\d{2})(\d{2})(\d{2})(\d{4})$/.exec(v || "");
+    if (!m || m[1] === "00") return false;
+    const day = +m[2], mon = +m[3], yr = +m[4];
     const dt = new Date(yr, mon - 1, day);
     return yr >= 2000 && dt.getFullYear() === yr && dt.getMonth() === mon - 1 && dt.getDate() === day;
   }
@@ -611,7 +610,7 @@
     const box = refInput.parentElement;
     if (refInput.value && !isValidRefDate(refInput.value)) box.classList.add("missing");
   });
-  // Paste of a full ref like "MQSR-27-11-2026" keeps only the date part.
+  // Paste of a full ref like "MQSR-0130112026" keeps only the digits after "MQSR-".
   refInput.addEventListener("paste", (e) => {
     const t = (e.clipboardData || window.clipboardData).getData("text");
     if (!t) return;
@@ -622,8 +621,14 @@
   refPick.addEventListener("click", () => { try { refPick.showPicker(); } catch (e) {} });
   refPick.addEventListener("change", () => {
     if (!refPick.value) return;
-    refInput.value = toDMY(refPick.value).replace(/\//g, "-");
+    // The calendar fills the date part and keeps the 2-digit number already typed
+    // (or puts "01", selected so the user can type over it).
+    const typed = refInput.value.replace(/\D/g, "").slice(0, 2);
+    const num = typed.length === 2 ? typed : "01";
+    refInput.value = num + toDMY(refPick.value).replace(/\//g, "");
     refInput.dispatchEvent(new Event("input", { bubbles: true }));
+    refInput.parentElement.classList.remove("missing");
+    if (typed.length !== 2) { refInput.focus(); refInput.setSelectionRange(0, 2); }
   });
   // Clicking anywhere in the box (e.g. on "MQSR-") puts the cursor in the date field.
   refInput.parentElement.addEventListener("click", (e) => { if (e.target === refInput.parentElement || e.target.classList.contains("ref-prefix") || e.target.classList.contains("ref-lbl")) refInput.focus(); });
@@ -1107,7 +1112,7 @@
   load();
   if (!reportUid) reportUid = newUid();
   applyLanguage();
-  // Old drafts may hold a ref in a different format - keep only a proper DD-MM-YYYY date.
+  // Old drafts may hold a ref in a different format - clear an old-style "DD-MM-YYYY" ref (it has dashes).
   if (refInput.value && maskRefDate(refInput.value) !== refInput.value) { refInput.value = ""; save(); }
   onCustomerChange(false);
   $("dateAttend")._sync(); $("dateResolution")._sync();

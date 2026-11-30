@@ -93,7 +93,34 @@ function chunks(text) {
   return out;
 }
 
-async function myMemoryPiece(piece, target, knownSource) {
+// The page gives up after 35 s, so the server stops waiting well before that.
+const PIECE_TIMEOUT_MS = 10000;  // one request to MyMemory
+const TOTAL_BUDGET_MS = 28000;   // the whole translation, including one retry
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const tooSlow = () => new TranslateError(504, "The free translation service is too slow right now. Please try again.");
+
+// Calls MyMemory, retrying once if it is slow or has a temporary problem.
+async function fetchMyMemory(params, deadline) {
+  for (let attempt = 1; ; attempt++) {
+    const left = deadline - Date.now();
+    if (left < 1000) throw tooSlow();
+    try {
+      const r = await fetch(`https://api.mymemory.translated.net/get?${params}`,
+        { signal: AbortSignal.timeout(Math.min(PIECE_TIMEOUT_MS, left)) });
+      if (r.status >= 500) throw new Error("MyMemory HTTP " + r.status);
+      return await r.json();
+    } catch (e) {
+      console.error(`MyMemory attempt ${attempt} failed:`, e.name, e.message);
+      if (attempt >= 2) {
+        if (e.name === "TimeoutError" || e.name === "AbortError") throw tooSlow();
+        throw new TranslateError(502, "Could not reach the free translation service. Please try again.");
+      }
+      await sleep(500);
+    }
+  }
+}
+
+async function myMemoryPiece(piece, target, knownSource, deadline) {
   if (!piece.trim()) return piece;
   const source = knownSource ? LANGUAGES[knownSource].mymemory : sourceLanguage(piece);
   const targetCode = LANGUAGES[target].mymemory;
@@ -101,13 +128,7 @@ async function myMemoryPiece(piece, target, knownSource) {
 
   const params = new URLSearchParams({ q: piece, langpair: `${source}|${targetCode}` });
   if (process.env.MYMEMORY_EMAIL) params.set("de", process.env.MYMEMORY_EMAIL);
-  let data;
-  try {
-    const r = await fetch(`https://api.mymemory.translated.net/get?${params}`, { signal: AbortSignal.timeout(20000) });
-    data = await r.json();
-  } catch (e) {
-    throw new TranslateError(502, "Could not reach the free translation service. Please try again.");
-  }
+  const data = await fetchMyMemory(params, deadline);
   const status = Number(data && data.responseStatus);
   const details = String((data && data.responseDetails) || "");
   if (status === 200 && data.responseData && typeof data.responseData.translatedText === "string") {
@@ -124,8 +145,9 @@ async function myMemoryPiece(piece, target, knownSource) {
 
 async function translateWithMyMemory(text, target, knownSource) {
   let out = "";
+  const deadline = Date.now() + TOTAL_BUDGET_MS;
   // One request at a time: friendlier to the free service.
-  for (const { piece, sep } of chunks(text)) out += sep + (await myMemoryPiece(piece, target, knownSource));
+  for (const { piece, sep } of chunks(text)) out += sep + (await myMemoryPiece(piece, target, knownSource, deadline));
   return out;
 }
 

@@ -853,18 +853,26 @@
     return true;
   }
 
+  // Gives up after 35 seconds so the page never waits forever on a slow service.
+  const TRANSLATE_TIMEOUT_MS = 35000;
   async function requestTranslation(text, target, source) {
-    let r;
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TRANSLATE_TIMEOUT_MS);
+    let r, body;
     try {
       r = await fetch("/api/translate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(source ? { text, target, source } : { text, target }),
+        signal: ctrl.signal,
       });
+      body = await r.json().catch(() => ({}));
     } catch (e) {
-      throw new Error("No connection to the translation service.");
+      throw new Error(ctrl.signal.aborted ? t("translateSlow") : "No connection to the translation service.");
+    } finally {
+      clearTimeout(timer);
     }
-    const body = await r.json().catch(() => ({}));
+    if (r.status === 504) throw new Error(t("translateSlow"));
     if (!r.ok || typeof body.translation !== "string") throw new Error(body.error || "Server error " + r.status + ".");
     return body.translation;
   }
@@ -896,7 +904,8 @@
   }
 
   async function translateFields(els) {
-    els = els.filter(needsTranslation);
+    // Skip boxes already being translated (leaving a box fires both "change" and "blur").
+    els = els.filter((el) => !el.classList.contains("translating") && needsTranslation(el));
     if (!els.length) return;
     setStatus(els.length > 1 ? t("translatingN", { n: els.length }) : t("translating"), "busy");
     const errors = (await Promise.all(els.map(translateField))).filter(Boolean);
@@ -905,7 +914,9 @@
     else setStatus(t("translated"), "ok", 3000);
   }
 
-  TRANSLATABLE.forEach((id) => $(id).addEventListener("change", () => translateFields([$(id)])));
+  // "blur" also retries a box whose translation failed earlier, when the user taps in and out again.
+  TRANSLATABLE.forEach((id) => ["change", "blur"].forEach((ev) =>
+    $(id).addEventListener(ev, () => translateFields([$(id)]))));
 
   /* ---------- Language switcher ---------- */
   const langSel = $("langSel");

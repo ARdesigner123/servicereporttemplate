@@ -1,0 +1,19 @@
+{
+  "name": "mquest-service-report",
+  "private": true,
+  "type": "module",
+  "description": "MQuest Service Report & Acceptance Sheet - website with translation and saved records",
+  "scripts": {
+    "dev": "node dev-server.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "@neondatabase/serverless": "^1.2.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.1"
+  }
+}

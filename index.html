@@ -10,9 +10,10 @@
     --ink: #000;
     --label: 12px;
     --accent: #1f6fb5;
+    --font: Arial, Helvetica, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Nirmala UI", "Latha", "Noto Sans Tamil", sans-serif;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; background: #e9ecef; color: var(--ink); font-family: Arial, Helvetica, sans-serif; }
+  html, body { margin: 0; background: #e9ecef; color: var(--ink); font-family: var(--font); }
 
   /* ---------- Toolbar (screen only) ---------- */
   .toolbar {
@@ -21,11 +22,21 @@
     padding: 10px 16px; background: #fff; border-bottom: 1px solid #ccd;
   }
   .toolbar button, .modal button {
-    font: 600 14px Arial, sans-serif; padding: 10px 16px; border-radius: 6px;
+    font: 600 14px var(--font); padding: 10px 16px; border-radius: 6px;
     border: 1px solid #b9c2cc; background: #fff; cursor: pointer;
   }
   .toolbar button.primary, .modal button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
   .toolbar .hint { width: 100%; text-align: center; font-size: 12px; color: #666; }
+  .lang-pick { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #b9c2cc; border-radius: 6px; padding: 0 8px; background: #fff; color: #334; cursor: pointer; }
+  .lang-pick select { border: 0; background: transparent; font: 600 14px var(--font); padding: 10px 2px; cursor: pointer; outline: none; color: inherit; }
+  .lang-pick:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(31,111,181,.2); }
+  .status { width: 100%; text-align: center; font-size: 13px; min-height: 0; }
+  .status:empty { display: none; }
+  .status.busy { color: #1f6fb5; }
+  .status.ok { color: #1e7a3c; }
+  .status.err { color: #b42318; }
+  .translating { animation: mq-pulse 1s ease-in-out infinite; }
+  @keyframes mq-pulse { 50% { opacity: .45; } }
 
   /* ---------- A4 sheet ---------- */
   .sheet {
@@ -37,20 +48,21 @@
   .company { margin-left: auto; width: 52%; font-size: 12px; line-height: 1.35; }
   h1 { font-size: 23px; font-weight: bold; margin: 0; }
   .title-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 14px 0 10px; }
-  .ref { display: flex; align-items: center; border: 1.2px solid var(--line); padding: 0 6px; flex: 0 1 244px; min-width: 200px; margin-left: auto; cursor: text; }
-  .ref-prefix { font: bold 14px Arial, sans-serif; white-space: nowrap; }
+  .ref { display: flex; align-items: center; border: 1.2px solid var(--line); padding: 0 6px; flex: 0 0 auto; margin-left: auto; cursor: text; }
+  .ref-prefix { font: bold 14px var(--font); white-space: nowrap; }
   .ref-cal { position: relative; flex: 0 0 auto; font-size: 16px; line-height: 1; padding: 4px 0 4px 4px; cursor: pointer; }
   .ref-cal input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; border: 0; padding: 0; }
   .title-row h1 { white-space: nowrap; flex-shrink: 0; }
+  html:not([lang="en"]) .title-row h1 { white-space: normal; flex: 1 1 0; min-width: 0; }
   .ref-lbl { font-size: 11px; font-weight: bold; white-space: nowrap; margin-right: 6px; }
-  .ref input[type=text], .ref .pdf-val { flex: 1 1 0; width: auto; font-weight: bold; padding: 6px 0; min-width: 0; }
+  .ref input[type=text], .ref .pdf-val { flex: 0 0 auto; width: 11ch; font-weight: bold; padding: 6px 0; min-width: 0; }
 
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   td { border: 1.2px solid var(--line); vertical-align: top; padding: 4px 6px; font-size: var(--label); }
   .lbl { display: block; font-size: var(--label); }
 
   input[type=text], input[type=tel], textarea, select {
-    width: 100%; border: 0; background: transparent; font: 14px Arial, sans-serif; color: var(--ink);
+    width: 100%; border: 0; background: transparent; font: 14px var(--font); color: var(--ink);
     padding: 4px 0; outline: none;
   }
   textarea { resize: none; overflow: hidden; line-height: 1.35; display: block; }
@@ -137,7 +149,7 @@
   .sheet.pdf .job td { font-size: 14px; }
   .sheet.pdf .job label { display: inline-flex; margin: 0 0 0 38px; }
   .sheet.pdf .company { font-size: 12px; width: 52%; }
-  .pdf-val { font: 14px Arial, sans-serif; white-space: pre-wrap; word-wrap: break-word; padding: 3px 0 2px; min-height: 18px; }
+  .pdf-val { font: 14px var(--font); white-space: pre-wrap; word-wrap: break-word; padding: 3px 0 2px; min-height: 18px; }
   .r-line .pdf-val { padding-top: 6px; }
   .name-line .pdf-val { flex: 1; padding-top: 18px; }
   .box.ticked::after { content: none; }
@@ -187,10 +199,15 @@
 <body>
 
 <div class="toolbar">
-  <button class="primary" id="btnPdf">Download PDF</button>
-  <button id="btnPrint">Print</button>
-  <button id="btnNew">New Report</button>
-  <div class="hint">Your work is saved automatically on this device. Fill in the form, then press Download PDF. Tap a signature box to sign with your finger, stylus or mouse.</div>
+  <label class="lang-pick" title="Language">
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
+    <select id="langSel" aria-label="Language"></select>
+  </label>
+  <button class="primary" id="btnPdf" data-i18n="btnPdf">Download PDF</button>
+  <button id="btnPrint" data-i18n="btnPrint">Print</button>
+  <button id="btnNew" data-i18n="btnNew">New Report</button>
+  <div class="hint"><span data-i18n="hint">Your work is saved automatically on this device. Fill in the form, then press Download PDF. Tap a signature box to sign with your finger, stylus or mouse.</span> <span data-i18n="hintTranslate"></span></div>
+  <div class="status" id="status" role="status" aria-live="polite"></div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -204,9 +221,9 @@
   </div>
 
   <div class="title-row">
-    <h1>SERVICE REPORT &amp; ACCEPTANCE SHEET</h1>
+    <h1 data-i18n="title">SERVICE REPORT &amp; ACCEPTANCE SHEET</h1>
     <div class="ref">
-      <span class="ref-lbl">REF NO:</span>
+      <span class="ref-lbl" data-i18n="refNo">REF NO:</span>
       <span class="ref-prefix">MQSR-</span>
       <input type="text" id="refNo" class="field" data-save autocomplete="off" inputmode="numeric" maxlength="10"
              placeholder="DD-MM-YYYY" aria-label="Reference number date, DD-MM-YYYY">
@@ -218,12 +235,12 @@
   <table>
     <tr class="r-cust">
       <td>
-        <span class="lbl">CUSTOMER:</span>
+        <span class="lbl" data-i18n="customer">CUSTOMER:</span>
         <select id="customer" class="field" data-save></select>
-        <input type="text" id="customerOther" class="field" data-save placeholder="Type customer name" style="display:none">
+        <input type="text" id="customerOther" class="field" data-save placeholder="Type customer name" data-i18n-ph="phCustomer" style="display:none">
       </td>
       <td>
-        <span class="lbl">DATE ATTEND:</span>
+        <span class="lbl" data-i18n="dateAttend">DATE ATTEND:</span>
         <div class="date-wrap">
           <input type="text" class="field date-show" id="dateAttendShow" placeholder="DD/MM/YYYY" readonly tabindex="-1">
           <input type="date" id="dateAttend" data-save aria-label="Date attend">
@@ -232,11 +249,11 @@
     </tr>
     <tr class="r-addr">
       <td>
-        <span class="lbl">ADDRESS:</span>
+        <span class="lbl" data-i18n="address">ADDRESS:</span>
         <textarea id="address" class="field" rows="2" data-save></textarea>
       </td>
       <td>
-        <span class="lbl">RESOLUTION DATE:</span>
+        <span class="lbl" data-i18n="resolutionDate">RESOLUTION DATE:</span>
         <div class="date-wrap">
           <input type="text" class="field date-show" id="dateResolutionShow" placeholder="DD/MM/YYYY" readonly tabindex="-1">
           <input type="date" id="dateResolution" data-save aria-label="Resolution date">
@@ -245,11 +262,11 @@
     </tr>
     <tr class="r-user">
       <td>
-        <span class="lbl">USER:</span>
+        <span class="lbl" data-i18n="user">USER:</span>
         <input type="text" id="user" class="field" data-save>
       </td>
       <td>
-        <span class="lbl">CONTACT NO:</span>
+        <span class="lbl" data-i18n="contact">CONTACT NO:</span>
         <input type="tel" id="contact" class="field" data-save>
       </td>
     </tr>
@@ -257,40 +274,40 @@
 
   <!-- Problem description -->
   <table>
-    <tr><td class="sec-title">PROBLEM DESCRIPTION &amp; RESOLUTION / SERVICE PERFORMED</td></tr>
+    <tr><td class="sec-title" data-i18n="secTitle">PROBLEM DESCRIPTION &amp; RESOLUTION / SERVICE PERFORMED</td></tr>
     <tr class="prob">
       <td>
         <div class="prob-item">
-          <span class="lbl">Problem Statement:</span>
-          <textarea id="problem" class="field" data-save placeholder="Describe the problem..."></textarea>
+          <span class="lbl" data-i18n="problem">Problem Statement:</span>
+          <textarea id="problem" class="field" data-save placeholder="Describe the problem..." data-i18n-ph="phProblem"></textarea>
         </div>
         <div class="prob-item">
-          <span class="lbl">Solution:</span>
-          <textarea id="solution" class="field" data-save placeholder="Describe the solution / service performed..."></textarea>
+          <span class="lbl" data-i18n="solution">Solution:</span>
+          <textarea id="solution" class="field" data-save placeholder="Describe the solution / service performed..." data-i18n-ph="phSolution"></textarea>
         </div>
         <div class="prob-item">
-          <span class="lbl">Cause:</span>
-          <textarea id="cause" class="field" data-save placeholder="Describe the cause..."></textarea>
+          <span class="lbl" data-i18n="cause">Cause:</span>
+          <textarea id="cause" class="field" data-save placeholder="Describe the cause..." data-i18n-ph="phCause"></textarea>
         </div>
         <div class="prob-item">
-          <span class="lbl">Preventive Action:</span>
-          <textarea id="preventive" class="field" data-save placeholder="Describe the preventive action..."></textarea>
+          <span class="lbl" data-i18n="preventive">Preventive Action:</span>
+          <textarea id="preventive" class="field" data-save placeholder="Describe the preventive action..." data-i18n-ph="phPreventive"></textarea>
         </div>
       </td>
     </tr>
     <tr class="job">
       <td>
-        This job is
-        <label><input type="checkbox" name="job" value="warranty" id="jobWarranty" data-save><span class="box"></span>Covered by Warranty</label>
-        <label><input type="checkbox" name="job" value="chargeable" id="jobChargeable" data-save><span class="box"></span>Chargeable</label>
-        <label><input type="checkbox" name="job" value="testing" id="jobTesting" data-save><span class="box"></span>Testing</label>
+        <span data-i18n="jobIs">This job is</span>
+        <label><input type="checkbox" name="job" value="warranty" id="jobWarranty" data-save><span class="box"></span><span data-i18n="warranty">Covered by Warranty</span></label>
+        <label><input type="checkbox" name="job" value="chargeable" id="jobChargeable" data-save><span class="box"></span><span data-i18n="chargeable">Chargeable</span></label>
+        <label><input type="checkbox" name="job" value="testing" id="jobTesting" data-save><span class="box"></span><span data-i18n="testing">Testing</span></label>
       </td>
     </tr>
   </table>
 
   <!-- Remarks / materials -->
   <table>
-    <tr><td><span class="lbl">REMARKS:</span></td><td><span class="lbl">MATERIALS USED:</span></td></tr>
+    <tr><td><span class="lbl" data-i18n="remarks">REMARKS:</span></td><td><span class="lbl" data-i18n="materials">MATERIALS USED:</span></td></tr>
     <tr class="r-line">
       <td><input type="text" id="remarks1" class="field" data-save></td>
       <td><input type="text" id="materials1" class="field" data-save></td>
@@ -301,40 +318,40 @@
     </tr>
   </table>
 
-  <div class="cert">CERTIFIED THAT THE ABOVE WORK HAS BEEN SATISFACTORY CARRIED OUT</div>
+  <div class="cert" data-i18n="cert">CERTIFIED THAT THE ABOVE WORK HAS BEEN SATISFACTORY CARRIED OUT</div>
 
   <!-- Sign-off -->
   <table class="sig">
-    <tr><td>MQUEST</td><td>CUSTOMER</td></tr>
+    <tr><td data-i18n="mquest">MQUEST</td><td data-i18n="customerHead">CUSTOMER</td></tr>
     <tr class="r-name">
       <td>
         <div class="name-line">
-          <span class="tag">SERVICED BY</span>
+          <span class="tag" data-i18n="servicedBy">SERVICED BY</span>
           <input type="text" id="servicedBy" class="field" data-save>
-          <span class="tag">(NAME)</span>
+          <span class="tag" data-i18n="name">(NAME)</span>
         </div>
       </td>
       <td>
         <div class="name-line">
-          <span class="tag">ACCEPTED BY:</span>
+          <span class="tag" data-i18n="acceptedBy">ACCEPTED BY:</span>
           <input type="text" id="acceptedBy" class="field" data-save>
-          <span class="tag">(NAME)</span>
+          <span class="tag" data-i18n="name">(NAME)</span>
         </div>
       </td>
     </tr>
     <tr class="r-sign">
       <td>
         <div class="sigpad" data-sig="sigMquest" role="button" tabindex="0" aria-label="MQuest signature"></div>
-        <span class="sig-tag">(SIGNATURE)</span>
+        <span class="sig-tag" data-i18n="signature">(SIGNATURE)</span>
       </td>
       <td>
         <div class="sigpad" data-sig="sigCustomer" role="button" tabindex="0" aria-label="Customer signature"></div>
-        <span class="sig-tag">(SIGNATURE)</span>
+        <span class="sig-tag" data-i18n="signature">(SIGNATURE)</span>
       </td>
     </tr>
     <tr class="r-desig">
-      <td><span class="lbl">DESIGNATION:</span><input type="text" id="desigMquest" class="field" data-save></td>
-      <td><span class="lbl">DESIGNATION:</span><input type="text" id="desigCustomer" class="field" data-save></td>
+      <td><span class="lbl" data-i18n="designation">DESIGNATION:</span><input type="text" id="desigMquest" class="field" data-save></td>
+      <td><span class="lbl" data-i18n="designation">DESIGNATION:</span><input type="text" id="desigCustomer" class="field" data-save></td>
     </tr>
   </table>
 </div>
@@ -343,12 +360,12 @@
 <div class="modal" id="sigModal" aria-modal="true" role="dialog">
   <div class="modal-card">
     <h2 id="sigTitle">Signature</h2>
-    <p>Sign inside the box using your finger, stylus or mouse.</p>
+    <p data-i18n="sigHelp">Sign inside the box using your finger, stylus or mouse.</p>
     <div class="canvas-wrap"><div class="baseline"></div><canvas id="sigCanvas"></canvas></div>
     <div class="modal-actions">
-      <button id="sigClear">Clear</button>
-      <button id="sigCancel">Cancel</button>
-      <button class="primary" id="sigDone">Done</button>
+      <button id="sigClear" data-i18n="sigClear">Clear</button>
+      <button id="sigCancel" data-i18n="sigCancel">Cancel</button>
+      <button class="primary" id="sigDone" data-i18n="sigDone">Done</button>
     </div>
   </div>
 </div>
@@ -358,6 +375,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="customers.js"></script>
+<script src="i18n.js"></script>
 <script>
 (function () {
   const STORE_KEY = "mquest-service-report-draft";
@@ -366,11 +384,26 @@
   const $ = (id) => document.getElementById(id);
   const signatures = { sigMquest: "", sigCustomer: "" };
 
+  /* ---------- Language (labels) ---------- */
+  const I18N = window.MQ_I18N || { en: {} };
+  const LANG_NAMES = window.MQ_LANGS || { en: "English" };
+  const LANG_KEY = "mquest-lang";
+  let lang = "en";
+  try { const saved = localStorage.getItem(LANG_KEY); if (I18N[saved]) lang = saved; } catch (e) {}
+  // t("key", {n: 3}) -> text in the current language (falls back to English).
+  function t(key, vars) {
+    let text = (I18N[lang] && I18N[lang][key]) || (I18N.en && I18N.en[key]) || key;
+    const all = Object.assign({ lang: LANG_NAMES[lang] || lang }, vars);
+    for (const k in all) text = text.split("{" + k + "}").join(all[k]);
+    return text;
+  }
+  const label = (key) => t(key).replace(/[:：]\s*$/, "");
+
   /* ---------- Customer dropdown ---------- */
   const sel = $("customer");
-  sel.add(new Option("-- Select customer --", ""));
+  sel.add(new Option(t("selectCustomer"), ""));
   customers.forEach((c, i) => sel.add(new Option(c.name, String(i))));
-  sel.add(new Option("Other (type manually)", OTHER));
+  sel.add(new Option(t("otherCustomer"), OTHER));
 
   function onCustomerChange(fillAddress) {
     const v = sel.value;
@@ -414,8 +447,14 @@
 
   /* ---------- Save / load draft ---------- */
   const saveables = () => document.querySelectorAll("[data-save]");
+  let reportUid = "";
+  let translatedFor = {}; // field id -> { lang, value } already translated, so it is not sent again
+  function newUid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return "r-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
+  }
   function save() {
-    const data = { signatures };
+    const data = { signatures, __uid: reportUid, __translated: translatedFor };
     saveables().forEach((el) => { data[el.id] = el.type === "checkbox" ? el.checked : el.value; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
   }
@@ -429,6 +468,8 @@
       else el.value = data[el.id];
     });
     if (data.signatures) Object.assign(signatures, data.signatures);
+    if (typeof data.__uid === "string") reportUid = data.__uid;
+    if (data.__translated && typeof data.__translated === "object") translatedFor = data.__translated;
   }
   document.addEventListener("input", (e) => { if (e.target.matches("[data-save]")) save(); });
 
@@ -438,11 +479,11 @@
     const td = pad.parentElement;
     pad.innerHTML = signatures[key]
       ? `<img alt="Signature" src="${signatures[key]}">`
-      : `<span class="tap">Tap to sign</span>`;
+      : `<span class="tap">${t("tapToSign")}</span>`;
     let x = td.querySelector(".sig-clear");
     if (signatures[key] && !x) {
       x = document.createElement("button");
-      x.className = "sig-clear"; x.type = "button"; x.title = "Remove signature"; x.textContent = "×";
+      x.className = "sig-clear"; x.type = "button"; x.title = t("removeSignature"); x.textContent = "×";
       x.addEventListener("click", (e) => { e.stopPropagation(); signatures[key] = ""; renderSig(key); save(); });
       td.appendChild(x);
     } else if (!signatures[key] && x) x.remove();
@@ -460,7 +501,7 @@
   }
   function openPad(key) {
     activeKey = key;
-    $("sigTitle").textContent = key === "sigMquest" ? "MQuest Signature (Serviced by)" : "Customer Signature (Accepted by)";
+    $("sigTitle").textContent = key === "sigMquest" ? t("sigTitleMquest") : t("sigTitleCustomer");
     modal.classList.add("open");
     sizeCanvas();
   }
@@ -567,22 +608,22 @@
   }
   function missingFields() {
     const checks = [
-      ["Ref No (MQSR-DD-MM-YYYY, a valid date)", () => isValidRefDate($("refNo").value), $("refNo").parentElement],
-      ["Customer", () => customerName(), sel.value === OTHER ? $("customerOther") : sel],
-      ["Address", () => $("address").value.trim(), $("address")],
-      ["Date Attend", () => $("dateAttend").value, $("dateAttendShow")],
-      ["Resolution Date", () => $("dateResolution").value, $("dateResolutionShow")],
-      ["User", () => $("user").value.trim(), $("user")],
-      ["Contact No", () => $("contact").value.trim(), $("contact")],
-      ["Problem Statement", () => $("problem").value.trim(), $("problem")],
-      ["Solution", () => $("solution").value.trim(), $("solution")],
-      ["Cause", () => $("cause").value.trim(), $("cause")],
-      ["Preventive Action", () => $("preventive").value.trim(), $("preventive")],
-      ["This job is (Warranty / Chargeable / Testing)", () => document.querySelector('input[name="job"]:checked'), document.querySelector(".job td")],
-      ["Serviced By (name)", () => $("servicedBy").value.trim(), $("servicedBy")],
-      ["MQuest signature", () => signatures.sigMquest, document.querySelector('[data-sig="sigMquest"]')],
-      ["Accepted By (name)", () => $("acceptedBy").value.trim(), $("acceptedBy")],
-      ["Customer signature", () => signatures.sigCustomer, document.querySelector('[data-sig="sigCustomer"]')],
+      [t("missingRef"), () => isValidRefDate($("refNo").value), $("refNo").parentElement],
+      [label("customer"), () => customerName(), sel.value === OTHER ? $("customerOther") : sel],
+      [label("address"), () => $("address").value.trim(), $("address")],
+      [label("dateAttend"), () => $("dateAttend").value, $("dateAttendShow")],
+      [label("resolutionDate"), () => $("dateResolution").value, $("dateResolutionShow")],
+      [label("user"), () => $("user").value.trim(), $("user")],
+      [label("contact"), () => $("contact").value.trim(), $("contact")],
+      [label("problem"), () => $("problem").value.trim(), $("problem")],
+      [label("solution"), () => $("solution").value.trim(), $("solution")],
+      [label("cause"), () => $("cause").value.trim(), $("cause")],
+      [label("preventive"), () => $("preventive").value.trim(), $("preventive")],
+      [t("missingJob"), () => document.querySelector('input[name="job"]:checked'), document.querySelector(".job td")],
+      [label("servicedBy") + " " + label("name"), () => $("servicedBy").value.trim(), $("servicedBy")],
+      [t("missingSigMquest"), () => signatures.sigMquest, document.querySelector('[data-sig="sigMquest"]')],
+      [label("acceptedBy") + " " + label("name"), () => $("acceptedBy").value.trim(), $("acceptedBy")],
+      [t("missingSigCustomer"), () => signatures.sigCustomer, document.querySelector('[data-sig="sigCustomer"]')],
     ];
     document.querySelectorAll(".missing").forEach((e) => e.classList.remove("missing"));
     const missing = checks.filter(([, ok]) => !ok());
@@ -674,23 +715,71 @@
     const missing = missingFields();
     if (missing.length) {
       const list = missing.map(([n]) => "• " + n).join("\n");
-      if (!confirm("These fields are not filled in yet (highlighted in red):\n\n" + list + "\n\nDownload the PDF anyway?")) {
+      if (!confirm(t("missingIntro") + "\n\n" + list + "\n\n" + t("missingAsk"))) {
         const first = missing[0][2];
         if (first) first.scrollIntoView({ behavior: "smooth", block: "center" });
         return;
       }
     }
-    const btn = $("btnPdf"), label = btn.textContent;
-    btn.disabled = true; btn.textContent = "Creating PDF...";
+    const btn = $("btnPdf");
+    btn.disabled = true;
+    let pdf, fileName;
     try {
-      const pdf = await renderPdf();
-      pdf.save((reportFileName() || "Service Report") + ".pdf");
+      if (pendingTranslations.size) {
+        btn.textContent = t("waitTranslate");
+        await Promise.allSettled([...pendingTranslations]);
+      }
+      btn.textContent = t("creatingPdf");
+      pdf = await renderPdf();
+      fileName = (reportFileName() || "Service Report") + ".pdf";
+      pdf.save(fileName);
     } catch (err) {
-      alert("Sorry, the PDF could not be created.\n\n" + err.message + "\n\nYou can use the Print button and choose \"Save as PDF\" instead.");
+      alert(t("pdfError") + "\n\n" + err.message + "\n\n" + t("pdfErrorTip"));
+      return;
     } finally {
-      btn.disabled = false; btn.textContent = label;
+      btn.disabled = false;
+      btn.textContent = t("btnPdf");
+    }
+    // Store the report (all fields + the same PDF) so it can be viewed later on the records page.
+    setStatus(t("saving"), "busy");
+    try {
+      await saveToRecords(pdf, fileName);
+      setStatus(t("saved"), "ok", 6000);
+    } catch (err) {
+      setStatus(t("saveFailed", { error: err.message }), "err");
     }
   });
+
+  function collectReport() {
+    const fields = {};
+    saveables().forEach((el) => { fields[el.id] = el.type === "checkbox" ? el.checked : el.value; });
+    const job = document.querySelector('input[name="job"]:checked');
+    return Object.assign(fields, {
+      refFull: refInput.value ? REF_PREFIX + refInput.value : "",
+      customerName: customerName(),
+      dateAttendShow: $("dateAttendShow").value,
+      dateResolutionShow: $("dateResolutionShow").value,
+      jobType: job ? job.value : "",
+      language: lang,
+      signatures: Object.assign({}, signatures),
+    });
+  }
+  async function saveToRecords(pdf, fileName) {
+    const pdfBase64 = pdf.output("datauristring").split(",")[1];
+    let r;
+    try {
+      r = await fetch("/api/reports", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ uid: reportUid, lang, data: collectReport(), pdfBase64, fileName }),
+      });
+    } catch (e) {
+      throw new Error("No connection to the records server.");
+    }
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(body.error || "Server error " + r.status + ".");
+    return body;
+  }
 
   /* ---------- Toolbar ---------- */
   $("btnPrint").addEventListener("click", () => {
@@ -701,13 +790,115 @@
     setTimeout(() => { document.title = old; }, 500);
   });
   $("btnNew").addEventListener("click", () => {
-    if (!confirm("Start a new report? This clears everything on the form, including signatures.")) return;
+    if (!confirm(t("newConfirm"))) return;
     try { localStorage.removeItem(STORE_KEY); } catch (e) {}
     location.reload();
   });
 
+  /* ---------- Status line under the toolbar ---------- */
+  let statusTimer = 0;
+  function setStatus(msg, kind, clearAfterMs) {
+    const el = $("status");
+    clearTimeout(statusTimer);
+    el.textContent = msg || "";
+    el.className = "status" + (kind ? " " + kind : "");
+    if (clearAfterMs) statusTimer = setTimeout(() => setStatus(""), clearAfterMs);
+  }
+
+  /* ---------- Auto-translate what the user types ---------- */
+  // Free-text boxes are translated into the chosen language when the user leaves the box.
+  // Names, phone numbers, the customer and the address are never translated.
+  const TRANSLATABLE = ["problem", "solution", "cause", "preventive", "remarks1", "remarks2",
+                        "materials1", "materials2", "desigMquest", "desigCustomer"];
+  const pendingTranslations = new Set();
+
+  function needsTranslation(el) {
+    const v = el.value;
+    if (!v.trim()) return false;
+    const done = translatedFor[el.id];
+    if (done && done.lang === lang && done.value === v) return false;
+    // In English mode, text in plain Latin letters is already English: no call needed.
+    if (lang === "en" && /^[\x00-\x7F -ÿ‐-…]*$/.test(v)) return false;
+    return true;
+  }
+
+  // Resolves to "" when done (or nothing to do), or to an error message.
+  function translateField(el) {
+    if (!needsTranslation(el)) return Promise.resolve("");
+    const text = el.value, target = lang;
+    el.classList.add("translating");
+    const job = (async () => {
+      try {
+        let r;
+        try {
+          r = await fetch("/api/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, target }),
+          });
+        } catch (e) {
+          return "No connection to the translation service.";
+        }
+        const body = await r.json().catch(() => ({}));
+        if (!r.ok || typeof body.translation !== "string") return body.error || "Server error " + r.status + ".";
+        // Only replace the text if the user has not changed it (or the language) meanwhile.
+        if (el.value === text && lang === target) {
+          el.value = body.translation;
+          if (el.tagName === "TEXTAREA") autoGrow(el);
+          translatedFor[el.id] = { lang: target, value: el.value };
+          save();
+        }
+        return "";
+      } finally {
+        el.classList.remove("translating");
+      }
+    })();
+    pendingTranslations.add(job);
+    job.finally(() => pendingTranslations.delete(job));
+    return job;
+  }
+
+  async function translateFields(els) {
+    els = els.filter(needsTranslation);
+    if (!els.length) return;
+    setStatus(els.length > 1 ? t("translatingN", { n: els.length }) : t("translating"), "busy");
+    const errors = (await Promise.all(els.map(translateField))).filter(Boolean);
+    if (pendingTranslations.size) return; // another batch is still running; it reports when done
+    if (errors.length) setStatus(t("translateFailed", { error: errors[0] }), "err");
+    else setStatus(t("translated"), "ok", 3000);
+  }
+
+  TRANSLATABLE.forEach((id) => $(id).addEventListener("change", () => translateFields([$(id)])));
+
+  /* ---------- Language switcher ---------- */
+  const langSel = $("langSel");
+  Object.keys(I18N).forEach((code) => langSel.add(new Option(LANG_NAMES[code] || code, code)));
+
+  function applyLanguage() {
+    document.documentElement.lang = lang;
+    langSel.value = lang;
+    document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+    document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+    sel.options[0].text = t("selectCustomer");
+    sel.options[sel.options.length - 1].text = t("otherCustomer");
+    langSel.parentElement.title = t("language");
+    Object.keys(signatures).forEach(renderSig);
+    if (modal.classList.contains("open") && activeKey) {
+      $("sigTitle").textContent = activeKey === "sigMquest" ? t("sigTitleMquest") : t("sigTitleCustomer");
+    }
+  }
+  langSel.addEventListener("change", () => {
+    lang = I18N[langSel.value] ? langSel.value : "en";
+    try { localStorage.setItem(LANG_KEY, lang); } catch (e) {}
+    applyLanguage();
+    // Translate everything already typed into the new language.
+    translateFields(TRANSLATABLE.map($));
+  });
+
   /* ---------- Init ---------- */
   load();
+  if (!reportUid) reportUid = newUid();
+  applyLanguage();
   // Old drafts may hold a ref in a different format - keep only a proper DD-MM-YYYY date.
   if (refInput.value && maskRefDate(refInput.value) !== refInput.value) { refInput.value = ""; save(); }
   onCustomerChange(false);

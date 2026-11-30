@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>MQuest Report Records</title>
+<style>
+  :root {
+    --line: #4B897D; --accent: #1f6fb5; --bg: #eef1f4; --card: #fff; --ink: #1d2733; --muted: #5d6b7a; --border: #d5dce3;
+    --font: Arial, Helvetica, "Microsoft YaHei", "PingFang SC", "Noto Sans SC", "Nirmala UI", "Latha", "Noto Sans Tamil", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 var(--font); }
+  header { background: #fff; border-bottom: 1px solid var(--border); padding: 12px 16px; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+  header img { height: 36px; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .grow { flex: 1; }
+  button { font: 600 14px var(--font); padding: 8px 14px; border-radius: 6px; border: 1px solid #b9c2cc; background: #fff; cursor: pointer; color: var(--ink); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button:disabled { opacity: .6; cursor: wait; }
+  main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+  .login { max-width: 360px; margin: 60px auto; }
+  .login h2 { margin: 0 0 6px; font-size: 18px; }
+  .login p { margin: 0 0 14px; color: var(--muted); }
+  input[type=password], input[type=search] { width: 100%; font: 15px var(--font); padding: 9px 10px; border: 1px solid #b9c2cc; border-radius: 6px; }
+  .err { color: #b42318; margin-top: 10px; min-height: 1em; }
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .bar input { flex: 1; min-width: 200px; }
+  .count { color: var(--muted); }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: #fff; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  th { font-size: 12px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); background: #f7f9fb; position: sticky; top: 0; }
+  tbody tr { cursor: pointer; }
+  tbody tr:hover { background: #f2f8ff; }
+  td.wrap { white-space: normal; min-width: 180px; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #e8f1fa; color: #1f4f80; }
+  .empty { text-align: center; color: var(--muted); padding: 30px; }
+  /* detail panel */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; padding: 24px 12px; overflow-y: auto; z-index: 20; }
+  .overlay.open { display: flex; }
+  .detail { background: #fff; border-radius: 10px; width: 100%; max-width: 760px; padding: 18px; }
+  .detail-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .detail-head h2 { margin: 0; font-size: 18px; flex: 1; }
+  dl { display: grid; grid-template-columns: 180px 1fr; gap: 6px 14px; margin: 0; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; white-space: pre-wrap; word-break: break-word; }
+  .sigs { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 14px; }
+  .sigs figure { margin: 0; border: 1px solid var(--border); border-radius: 8px; padding: 8px; min-width: 200px; }
+  .sigs img { max-width: 260px; max-height: 90px; display: block; }
+  .sigs figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .meta { color: var(--muted); font-size: 12px; margin-top: 12px; }
+  @media (max-width: 600px) { dl { grid-template-columns: 1fr; } dt { margin-top: 6px; } }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo.jpeg" alt="MQuest">
+  <h1>Service Report Records</h1>
+  <span class="grow"></span>
+  <a href="/" style="color:var(--accent)">Open the report form</a>
+  <button id="btnLogout" hidden>Log out</button>
+</header>
+
+<main>
+  <section id="loginView" class="card login">
+    <h2>Records are password-protected</h2>
+    <p>Enter the admin password set in Vercel (ADMIN_PASSWORD).</p>
+    <form id="loginForm">
+      <input type="password" id="pw" autocomplete="current-password" placeholder="Admin password" required>
+      <div style="margin-top:10px"><button class="primary" type="submit" id="btnLogin">View records</button></div>
+      <div class="err" id="loginErr" role="alert"></div>
+    </form>
+  </section>
+
+  <section id="listView" hidden>
+    <div class="bar">
+      <input type="search" id="search" placeholder="Search ref no, customer, names...">
+      <span class="count" id="count"></span>
+      <button id="btnRefresh">Refresh</button>
+      <button id="btnCsv">Export CSV</button>
+    </div>
+    <div class="card table-wrap" style="padding:0">
+      <table>
+        <thead><tr>
+          <th>Saved</th><th>Ref No</th><th>Customer</th><th>Date attend</th><th>Serviced by</th><th>Accepted by</th><th>Job</th><th>Language</th><th>Downloads</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="dTitle">
+  <div class="detail">
+    <div class="detail-head">
+      <h2 id="dTitle">Report</h2>
+      <button class="primary" id="btnPdf">Download PDF</button>
+      <button id="btnClose">Close</button>
+    </div>
+    <div id="dBody"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const PW_KEY = "mquest-admin-pw";
+  const LANGS = { en: "English", zh: "中文", ms: "Malay", ta: "Tamil" };
+  const JOBS = { warranty: "Warranty", chargeable: "Chargeable", testing: "Testing" };
+  let password = "";
+  let reports = [];
+  let current = null;
+
+  try { password = sessionStorage.getItem(PW_KEY) || ""; } catch (e) {}
+
+  async function api(path, opts = {}) {
+    const r = await fetch(path, Object.assign({}, opts, { headers: Object.assign({ "x-admin-password": password }, opts.headers) }));
+    if (!r.ok) {
+      const body = await r.json().catch(() => ({}));
+      const err = new Error(body.error || "Server error " + r.status);
+      err.status = r.status;
+      throw err;
+    }
+    return r;
+  }
+
+  const esc = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const fmtTime = (iso) => { const d = new Date(iso); return isNaN(d) ? "" : d.toLocaleString("en-SG", { dateStyle: "medium", timeStyle: "short" }); };
+
+  function showLogin(msg) {
+    $("loginView").hidden = false; $("listView").hidden = true; $("btnLogout").hidden = true;
+    $("loginErr").textContent = msg || "";
+    $("pw").focus();
+  }
+
+  async function loadList() {
+    $("btnRefresh").disabled = true;
+    try {
+      const r = await api("/api/reports");
+      reports = (await r.json()).reports || [];
+      $("loginView").hidden = true; $("listView").hidden = false; $("btnLogout").hidden = false;
+      render();
+    } catch (err) {
+      if (err.status === 401) { password = ""; try { sessionStorage.removeItem(PW_KEY); } catch (e) {} }
+      showLogin(err.message);
+    } finally {
+      $("btnRefresh").disabled = false;
+    }
+  }
+
+  function filtered() {
+    const q = $("search").value.trim().toLowerCase();
+    if (!q) return reports;
+    return reports.filter((r) => [r.ref_no, r.customer, r.serviced_by, r.accepted_by, r.date_attend, r.job_type]
+      .some((v) => String(v || "").toLowerCase().includes(q)));
+  }
+
+  function render() {
+    const list = filtered();
+    $("count").textContent = list.length + (list.length === 1 ? " report" : " reports") + (list.length !== reports.length ? " of " + reports.length : "");
+    $("rows").innerHTML = list.length ? list.map((r) => `
+      <tr data-id="${esc(r.id)}" tabindex="0">
+        <td>${esc(fmtTime(r.created_at))}</td>
+        <td><strong>${esc(r.ref_no)}</strong></td>
+        <td class="wrap">${esc(r.customer)}</td>
+        <td>${esc(r.date_attend)}</td>
+        <td>${esc(r.serviced_by)}</td>
+        <td>${esc(r.accepted_by)}</td>
+        <td>${r.job_type ? `<span class="pill">${esc(JOBS[r.job_type] || r.job_type)}</span>` : ""}</td>
+        <td>${esc(LANGS[r.language] || r.language)}</td>
+        <td>${esc(r.download_count)}</td>
+      </tr>`).join("") : `<tr><td colspan="9" class="empty">${reports.length ? "No reports match your search." : "No reports yet. They appear here when someone downloads a PDF from the form."}</td></tr>`;
+  }
+
+  async function openDetail(id) {
+    $("dTitle").textContent = "Loading...";
+    $("dBody").innerHTML = "";
+    $("overlay").classList.add("open");
+    try {
+      const r = await api("/api/reports?id=" + encodeURIComponent(id));
+      current = (await r.json()).report;
+      const d = current.data || {};
+      const job = JOBS[d.jobType] || "";
+      const rows = [
+        ["Ref No", d.refFull], ["Customer", d.customerName], ["Address", d.address],
+        ["Date attend", d.dateAttendShow], ["Resolution date", d.dateResolutionShow],
+        ["User", d.user], ["Contact no", d.contact],
+        ["Problem statement", d.problem], ["Solution", d.solution], ["Cause", d.cause], ["Preventive action", d.preventive],
+        ["This job is", job], ["Remarks", [d.remarks1, d.remarks2].filter(Boolean).join("\n")],
+        ["Materials used", [d.materials1, d.materials2].filter(Boolean).join("\n")],
+        ["Serviced by", d.servicedBy], ["Designation (MQuest)", d.desigMquest],
+        ["Accepted by", d.acceptedBy], ["Designation (customer)", d.desigCustomer],
+      ];
+      const sig = (src, cap) => /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(src || "")
+        ? `<figure><img src="${src}" alt="${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>` : "";
+      const s = d.signatures || {};
+      $("dTitle").textContent = d.refFull || "Report #" + current.id;
+      $("btnPdf").disabled = !current.has_pdf;
+      $("dBody").innerHTML = `
+        <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v) || "&mdash;"}</dd>`).join("")}</dl>
+        <div class="sigs">${sig(s.sigMquest, "MQuest signature")}${sig(s.sigCustomer, "Customer signature")}</div>
+        <div class="meta">First saved ${esc(fmtTime(current.created_at))}. Last download ${esc(fmtTime(current.updated_at))}.
+          Downloaded ${esc(current.download_count)} time(s). Language: ${esc(LANGS[current.language] || current.language)}.</div>`;
+    } catch (err) {
+      $("dTitle").textContent = "Could not open report";
+      $("dBody").textContent = err.message;
+    }
+  }
+
+  async function downloadPdf() {
+    if (!current) return;
+    $("btnPdf").disabled = true;
+    try {
+      const r = await api("/api/reports?id=" + encodeURIComponent(current.id) + "&pdf=1");
+      const blob = await r.blob();
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = current.pdf_filename || "Service Report.pdf";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch (err) {
+      alert("Could not download the PDF: " + err.message);
+    } finally {
+      $("btnPdf").disabled = false;
+    }
+  }
+
+  function exportCsv() {
+    const cols = [["created_at", "Saved"], ["ref_no", "Ref No"], ["customer", "Customer"], ["date_attend", "Date attend"],
+      ["serviced_by", "Serviced by"], ["accepted_by", "Accepted by"], ["job_type", "Job"], ["language", "Language"], ["download_count", "Downloads"]];
+    const cell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    const lines = [cols.map((c) => c[1]).join(",")].concat(filtered().map((r) => cols.map(([k]) => cell(r[k])).join(",")));
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
+    a.download = "MQuest service reports.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+
+  $("loginForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    password = $("pw").value;
+    try { sessionStorage.setItem(PW_KEY, password); } catch (err) {}
+    $("loginErr").textContent = "";
+    loadList();
+  });
+  $("btnLogout").addEventListener("click", () => {
+    password = ""; reports = [];
+    try { sessionStorage.removeItem(PW_KEY); } catch (e) {}
+    $("pw").value = "";
+    showLogin("");
+  });
+  $("btnRefresh").addEventListener("click", loadList);
+  $("btnCsv").addEventListener("click", exportCsv);
+  $("search").addEventListener("input", render);
+  $("rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openDetail(tr.dataset.id); });
+  $("rows").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") openDetail(tr.dataset.id); });
+  $("btnPdf").addEventListener("click", downloadPdf);
+  $("btnClose").addEventListener("click", () => $("overlay").classList.remove("open"));
+  $("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) $("overlay").classList.remove("open"); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("overlay").classList.remove("open"); });
+
+  if (password) loadList(); else showLogin("");
+})();
+</script>
+</body>
+</html>

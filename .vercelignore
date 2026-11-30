@@ -1,6 +1,9 @@
-# Desktop-only files - not needed on the website
+# Desktop-only / local-only files - not needed on the website
 app.exe
 launcher/
 server.ps1
 *.bat
 README.txt
+dev-server.mjs
+.localdb/
+.env*

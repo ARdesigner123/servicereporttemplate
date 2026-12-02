@@ -19,6 +19,11 @@ WHAT IT DOES
     opened over https (Vercel is) and the browser will ask to allow the microphone.
   - "Download PDF" saves the PDF on the device AND stores the report (all fields,
     signatures and the same PDF) in the database.
+  - User icon next to "New Report": the number of unique visitors. Each browser gets
+    a random id the first time (kept on the device), so opening the site again does not
+    add to the count. The same person on another device or browser, or after clearing
+    the browser's data, counts as a new visitor. Stored in the same Neon database
+    (table site_visitors); no names or IP addresses are kept.
   - Records page (/admin): password-protected list of saved reports. Search, open a
     report to see every field and signature, download its PDF again, export CSV.
     Downloading the same report again updates its record instead of adding a new one.

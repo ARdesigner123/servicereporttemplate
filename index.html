@@ -30,6 +30,13 @@
   .lang-pick { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #b9c2cc; border-radius: 6px; padding: 0 8px; background: #fff; color: #334; cursor: pointer; }
   .lang-pick select { border: 0; background: transparent; font: 600 14px var(--font); padding: 10px 2px; cursor: pointer; outline: none; color: inherit; }
   .lang-pick:focus-within { border-color: var(--accent); box-shadow: 0 0 0 2px rgba(31,111,181,.2); }
+  .visitors {
+    display: inline-flex; align-items: center; gap: 6px; padding: 0 12px; min-height: 40px;
+    border: 1px solid #b9c2cc; border-radius: 6px; background: #f6f8fa; color: #334;
+    font: 600 14px var(--font); font-variant-numeric: tabular-nums; cursor: default; white-space: nowrap;
+  }
+  .visitors[hidden] { display: none; }
+  .visitors svg { color: var(--accent); flex: 0 0 auto; }
   .status { width: 100%; text-align: center; font-size: 13px; min-height: 0; }
   .status:empty { display: none; }
   .status.busy { color: #1f6fb5; }
@@ -259,6 +266,10 @@
   <button class="primary" id="btnPdf" data-i18n="btnPdf">Download PDF</button>
   <button id="btnPrint" data-i18n="btnPrint">Print</button>
   <button id="btnNew" data-i18n="btnNew">New Report</button>
+  <span class="visitors" id="visitors" hidden>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
+    <span id="visitorCount"></span>
+  </span>
   <div class="hint"><span data-i18n="hint">Your work is saved automatically on this device. Fill in the form, then press Download PDF. Tap a signature box to sign with your finger, stylus or mouse.</span> <span data-i18n="hintTranslate"></span> <span data-i18n="hintVoice" id="hintVoice" hidden></span></div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 </div>
@@ -1025,6 +1036,7 @@
     sel.options[0].text = t("selectCustomer");
     sel.options[sel.options.length - 1].text = t("otherCustomer");
     langSel.parentElement.title = t("language");
+    renderVisitors();
     document.querySelectorAll(".mic").forEach((b) => {
       const label = b.classList.contains("rec") ? t("micStop") : t("micTitle");
       b.title = label; b.setAttribute("aria-label", label);
@@ -1182,6 +1194,40 @@
     });
   }
 
+  /* ---------- Unique visitor count (user icon in the toolbar) ---------- */
+  // Each browser keeps a random id, so the same person opening the site again is counted once.
+  const VISITOR_KEY = "mquest-visitor-id";
+  let visitorCount = null;
+  function renderVisitors() {
+    if (visitorCount === null) return;
+    const n = visitorCount.toLocaleString("en-SG");
+    $("visitorCount").textContent = n;
+    const title = t("visitorsTitle", { n });
+    $("visitors").title = title;
+    $("visitors").setAttribute("aria-label", title);
+    $("visitors").hidden = false;
+  }
+  async function loadVisitors() {
+    let id = null;
+    try {
+      id = localStorage.getItem(VISITOR_KEY);
+      if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
+        localStorage.setItem(VISITOR_KEY, newUid());
+        id = localStorage.getItem(VISITOR_KEY);
+      }
+    } catch (e) { id = null; }
+    try {
+      // Without a stored id (e.g. storage blocked) only read the count, so nobody is counted twice.
+      const r = await fetch("/api/visitors", id
+        ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id }) }
+        : { cache: "no-store" });
+      const body = await r.json();
+      if (!r.ok || typeof body.count !== "number") return; // e.g. database not set up: keep it hidden
+      visitorCount = body.count;
+      renderVisitors();
+    } catch (e) { /* offline: keep it hidden */ }
+  }
+
   /* ---------- Init ---------- */
   load();
   if (!reportUid) reportUid = newUid();
@@ -1193,6 +1239,7 @@
   $("dateAttend")._sync(); $("dateResolution")._sync();
   Object.keys(signatures).forEach(renderSig);
   requestAnimationFrame(() => document.querySelectorAll("textarea").forEach(autoGrow));
+  loadVisitors();
 })();
 </script>
 </body>

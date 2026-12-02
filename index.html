@@ -109,6 +109,20 @@
   .prob-item { margin-bottom: 8px; }
   .prob-item .lbl { font-weight: bold; font-size: 13px; }
   .prob-item textarea { min-height: 52px; }
+  .prob-item textarea.service-box { min-height: 260px; }
+
+  /* Two tabs in the section title: Problem description & resolution | Service performed */
+  td.sec-tabs-cell { padding: 0; }
+  .sec-tabs { display: flex; }
+  .sec-tab {
+    flex: 1 1 0; min-width: 0; min-height: 46px; padding: 8px 10px; border: 0; margin: 0;
+    font: bold 15px var(--font); line-height: 1.25; text-align: center; cursor: pointer;
+    background: #fff; color: #7a8693; transition: background .15s, color .15s;
+  }
+  .sec-tab + .sec-tab { border-left: 1.2px solid var(--line); }
+  .sec-tab:hover { background: #f2f6f9; color: #3d4954; }
+  .sec-tab.active { background: #e3eefa; color: #0f4a80; box-shadow: inset 0 -4px 0 var(--accent); cursor: default; }
+  .sec-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; }
 
   /* Job type */
   .job td { font-size: 14px; padding: 10px 6px; }
@@ -185,11 +199,15 @@
     h1 { font-size: 17px; }
     .title-row h1 { white-space: normal; flex-shrink: 1; }
     .ref { flex: 1 1 100%; }
+    .ref input[type=text] { flex: 1 1 auto; width: auto; }
     :root { --label: 10.5px; }
     input[type=text], input[type=tel], textarea, select { font-size: 16px; } /* stops iOS zoom */
     .job label { margin-left: 10px; display: flex; margin-top: 6px; }
     .canvas-wrap { height: 55vh; }
     .mic { width: 38px; height: 38px; }
+    .sec-tab { font-size: 12.5px; padding: 8px 6px; min-height: 52px; }
+    .prob td { height: auto; min-height: 0; }
+    .prob-item textarea.service-box { min-height: 200px; }
     /* Phones: the toolbar scrolls away; status messages float at the bottom instead. */
     .toolbar { position: static; }
     .status {
@@ -222,6 +240,10 @@
     .sigpad img { max-height: 76px; }
     select.empty { color: transparent; }
     .prob-item { break-inside: avoid; }
+    /* Only the chosen tab is printed, as a plain section title. */
+    .sec-tab:not(.active) { display: none; }
+    .sec-tab.active { background: none; box-shadow: none; font-size: 17px; padding: 6px; min-height: 0; }
+    .prob-item textarea.service-box { min-height: 52px; }
     input::placeholder, textarea::placeholder { color: transparent; }
     .missing { background: transparent !important; box-shadow: none !important; }
   }
@@ -304,11 +326,18 @@
     </tr>
   </table>
 
-  <!-- Problem description -->
+  <!-- Problem description / service performed: two tabs; the PDF shows only the chosen one -->
   <table>
-    <tr><td class="sec-title" data-i18n="secTitle">PROBLEM DESCRIPTION &amp; RESOLUTION / SERVICE PERFORMED</td></tr>
+    <tr><td class="sec-title sec-tabs-cell">
+      <div class="sec-tabs" role="tablist">
+        <button type="button" role="tab" class="sec-tab" id="tabProblem" data-mode="problem" aria-controls="panelProblem" data-i18n="tabProblem">PROBLEM DESCRIPTION &amp; RESOLUTION</button>
+        <button type="button" role="tab" class="sec-tab" id="tabService" data-mode="service" aria-controls="panelService" data-i18n="tabService">SERVICE PERFORMED</button>
+      </div>
+    </td></tr>
     <tr class="prob">
       <td>
+        <input type="hidden" id="sectionMode" data-save value="problem" autocomplete="off">
+        <div class="sec-panel" id="panelProblem" role="tabpanel" aria-labelledby="tabProblem">
         <div class="prob-item">
           <span class="lbl" data-i18n="problem">Problem Statement:</span>
           <textarea id="problem" class="field" data-save placeholder="Describe the problem..." data-i18n-ph="phProblem"></textarea>
@@ -322,8 +351,15 @@
           <textarea id="cause" class="field" data-save placeholder="Describe the cause..." data-i18n-ph="phCause"></textarea>
         </div>
         <div class="prob-item">
-          <span class="lbl" data-i18n="preventive">Preventive Action:</span>
-          <textarea id="preventive" class="field" data-save placeholder="Describe the preventive action..." data-i18n-ph="phPreventive"></textarea>
+          <span class="lbl" data-i18n="recommendation">Recommendation:</span>
+          <textarea id="recommendation" class="field" data-save placeholder="Describe your recommendation..." data-i18n-ph="phRecommendation"></textarea>
+        </div>
+        </div>
+        <div class="sec-panel" id="panelService" role="tabpanel" aria-labelledby="tabService" hidden>
+          <div class="prob-item">
+            <span class="lbl" data-i18n="servicePerformed">Service Performed:</span>
+            <textarea id="servicePerformed" class="field service-box" data-save placeholder="Describe the service performed..." data-i18n-ph="phServicePerformed"></textarea>
+          </div>
         </div>
       </td>
     </tr>
@@ -494,6 +530,8 @@
     let data = null;
     try { data = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
     if (!data) return;
+    // Older drafts had "Preventive Action", which became "Recommendation".
+    if (data.preventive && !data.recommendation) data.recommendation = data.preventive;
     saveables().forEach((el) => {
       if (!(el.id in data)) return;
       if (el.type === "checkbox") el.checked = !!data[el.id];
@@ -504,6 +542,33 @@
     if (data.__translated && typeof data.__translated === "object") translatedFor = data.__translated;
   }
   document.addEventListener("input", (e) => { if (e.target.matches("[data-save]")) save(); });
+
+  /* ---------- Section tabs: Problem description & resolution | Service performed ---------- */
+  const SECTION_TABS = { problem: ["tabProblem", "panelProblem"], service: ["tabService", "panelService"] };
+  function sectionMode() { return $("sectionMode").value === "service" ? "service" : "problem"; }
+  function setSection(mode, opts = {}) {
+    if (!SECTION_TABS[mode]) mode = "problem";
+    $("sectionMode").value = mode;
+    Object.entries(SECTION_TABS).forEach(([m, [tabId, panelId]]) => {
+      const on = m === mode, tab = $(tabId), panel = $(panelId);
+      tab.classList.toggle("active", on);
+      tab.setAttribute("aria-selected", on ? "true" : "false");
+      tab.tabIndex = on ? 0 : -1;
+      panel.hidden = !on;
+      if (on) panel.querySelectorAll("textarea").forEach(autoGrow); // hidden boxes cannot size themselves
+    });
+    if (opts.focusTab) $(SECTION_TABS[mode][0]).focus();
+    if (opts.save) save();
+  }
+  document.querySelectorAll(".sec-tab").forEach((tab) => {
+    tab.addEventListener("click", () => setSection(tab.dataset.mode, { save: true }));
+    // Keyboard: left/right arrow keys move between the two tabs.
+    tab.addEventListener("keydown", (e) => {
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      e.preventDefault();
+      setSection(sectionMode() === "problem" ? "service" : "problem", { save: true, focusTab: true });
+    });
+  });
 
   /* ---------- Signature pads ---------- */
   function renderSig(key) {
@@ -651,10 +716,11 @@
       [label("resolutionDate"), () => $("dateResolution").value, $("dateResolutionShow")],
       [label("user"), () => $("user").value.trim(), $("user")],
       [label("contact"), () => $("contact").value.trim(), $("contact")],
-      [label("problem"), () => $("problem").value.trim(), $("problem")],
-      [label("solution"), () => $("solution").value.trim(), $("solution")],
-      [label("cause"), () => $("cause").value.trim(), $("cause")],
-      [label("preventive"), () => $("preventive").value.trim(), $("preventive")],
+      // Only the boxes on the chosen tab are needed.
+      ...(sectionMode() === "service"
+        ? ["servicePerformed"]
+        : ["problem", "solution", "cause", "recommendation"]
+      ).map((id) => [label(id), () => $(id).value.trim(), $(id)]),
       [t("missingJob"), () => document.querySelector('input[name="job"]:checked'), document.querySelector(".job td")],
       [label("servicedBy") + " " + label("name"), () => $("servicedBy").value.trim(), $("servicedBy")],
       [t("missingSigMquest"), () => signatures.sigMquest, document.querySelector('[data-sig="sigMquest"]')],
@@ -690,7 +756,7 @@
     const cloned = copy.querySelectorAll("input, textarea, select");
     cloned.forEach((el, i) => {
       const src = live[i];
-      if (src.type === "date") { el.remove(); return; }
+      if (src.type === "date" || src.type === "hidden") { el.remove(); return; }
       if (src.type === "checkbox") {
         const box = el.nextElementSibling;
         if (box) { box.textContent = src.checked ? "✓" : ""; box.classList.add("ticked"); box.style.fontWeight = "bold"; }
@@ -704,6 +770,13 @@
       d.textContent = v;
       el.replaceWith(d);
     });
+    // Only the chosen tab goes in the PDF, with its name as a plain section title.
+    copy.querySelectorAll(".sec-panel[hidden]").forEach((e) => e.remove());
+    const tabsCell = copy.querySelector(".sec-tabs-cell");
+    if (tabsCell) {
+      tabsCell.textContent = $(SECTION_TABS[sectionMode()][0]).textContent;
+      tabsCell.classList.remove("sec-tabs-cell");
+    }
     copy.querySelectorAll(".sig-clear, .tap, .ref-cal, .mic, .missing").forEach((e) => e.classList.contains("missing") ? e.classList.remove("missing") : e.remove());
     copy.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
     return copy;
@@ -844,7 +917,7 @@
   /* ---------- Auto-translate what the user types ---------- */
   // Free-text boxes are translated into the chosen language when the user leaves the box.
   // Names, phone numbers, the customer and the address are never translated.
-  const TRANSLATABLE = ["problem", "solution", "cause", "preventive", "remarks1", "remarks2",
+  const TRANSLATABLE = ["problem", "solution", "cause", "recommendation", "servicePerformed", "remarks1", "remarks2",
                         "materials1", "materials2", "desigMquest", "desigCustomer"];
   const pendingTranslations = new Set();
 
@@ -974,7 +1047,8 @@
   // The user picks the language they will speak; when they finish, the words are added
   // to the box, translated into the form's language if it is different.
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const VOICE_FIELDS = ["problem", "solution", "cause", "preventive", "remarks1", "remarks2", "materials1", "materials2"];
+  const VOICE_FIELDS = ["problem", "solution", "cause", "recommendation", "servicePerformed",
+                        "remarks1", "remarks2", "materials1", "materials2"];
   const SPEECH_CODES = { en: "en-SG", zh: "zh-CN", ms: "ms-MY", ta: "ta-IN" };
   const VOICE_LANG_KEY = "mquest-voice-lang";
   const MIC_SVG = '<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg>';
@@ -1111,6 +1185,7 @@
   /* ---------- Init ---------- */
   load();
   if (!reportUid) reportUid = newUid();
+  setSection($("sectionMode").value);
   applyLanguage();
   // Old drafts may hold a ref in a different format - clear an old-style "DD-MM-YYYY" ref (it has dashes).
   if (refInput.value && maskRefDate(refInput.value) !== refInput.value) { refInput.value = ""; save(); }

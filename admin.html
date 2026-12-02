@@ -188,7 +188,11 @@
         ["Ref No", d.refFull], ["Customer", d.customerName], ["Address", d.address],
         ["Date attend", d.dateAttendShow], ["Resolution date", d.dateResolutionShow],
         ["User", d.user], ["Contact no", d.contact],
-        ["Problem statement", d.problem], ["Solution", d.solution], ["Cause", d.cause], ["Preventive action", d.preventive],
+        // Reports use one of two tabs; older reports had "Preventive action" instead of "Recommendation".
+        ...(d.sectionMode === "service"
+          ? [["Service performed", d.servicePerformed]]
+          : [["Problem statement", d.problem], ["Solution", d.solution], ["Cause", d.cause],
+             d.recommendation || !d.preventive ? ["Recommendation", d.recommendation] : ["Preventive action", d.preventive]]),
         ["This job is", job], ["Remarks", [d.remarks1, d.remarks2].filter(Boolean).join("\n")],
         ["Materials used", [d.materials1, d.materials2].filter(Boolean).join("\n")],
         ["Serviced by", d.servicedBy], ["Designation (MQuest)", d.desigMquest],

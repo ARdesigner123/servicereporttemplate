@@ -3,12 +3,16 @@ MQUEST SERVICE REPORT & ACCEPTANCE SHEET - WEBSITE
 
 WHAT IT DOES
   - The report form (/) in English, Chinese, Malay or Tamil (globe dropdown at the top).
-  - Text typed into the Problem / Solution / Cause / Preventive Action, Remarks,
+  - The description section has two tabs: "Problem Description & Resolution"
+    (Problem Statement, Solution, Cause, Recommendation) and "Service Performed"
+    (one box). The PDF shows only the tab that is selected.
+  - Text typed into the Problem / Solution / Cause / Recommendation / Service
+    Performed, Remarks,
     Materials and Designation boxes is translated into the chosen language when the
     user leaves the box (free MyMemory service; no key or payment needed). Names, phone numbers, customer and address are
     never translated. Switching language translates what is already typed.
-  - Voice entry: a microphone button on Problem / Solution / Cause / Preventive
-    Action, Remarks and Materials. Tap it, choose the language you will speak, talk,
+  - Voice entry: a microphone button on Problem / Solution / Cause / Recommendation,
+    Service Performed, Remarks and Materials. Tap it, choose the language you will speak, talk,
     then tap the red microphone. The words are added to the box, translated into the
     form's language if different. Uses the browser's own speech recognition (free):
     Chrome, Edge and Safari on computers and phones; not Firefox. The site must be

@@ -1,6 +1,6 @@
 // Local test server: serves the website and runs the /api functions like Vercel does.
 //   npm run dev            (http://localhost:3000)
-// Uses a local Postgres (PGlite) stored in .localdb/ unless SUPABASE_DB_URL is set.
+// Uses a local Postgres (PGlite) stored in .localdb/ unless a postgres:// address is set (e.g. DATABASE_URL).
 // Translation uses the free MyMemory service (TRANSLATE_MOCK=1 to fake it offline).
 // Settings can go in .env.local (KEY=value per line).
 
@@ -24,7 +24,8 @@ if (fs.existsSync(envFile)) {
 if (!process.env.ADMIN_PASSWORD) process.env.ADMIN_PASSWORD = "localtest";
 
 // --- local database ---
-const dbUrl = process.env.SUPABASE_DB_URL || process.env.POSTGRES_URL || process.env.DATABASE_URL;
+const { findDatabaseUrl } = await import(pathToFileURL(path.join(root, "lib/db.js")));
+const dbUrl = findDatabaseUrl();
 if (!dbUrl) {
   const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite(process.env.LOCAL_DB === "memory" ? undefined : path.join(root, ".localdb"));

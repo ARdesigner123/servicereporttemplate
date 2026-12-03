@@ -44,6 +44,6 @@ window.MQUEST_CUSTOMERS = [
   { name: "Stancel Construction Pte Ltd", address: "15 Changi North Street 1, #01-25 @ The I-Loft, Singapore 498765" },
   { name: "StarHub Ltd", address: "67 Ubi Ave 1, #03-01 StarHub Green, Singapore 408942" },
   { name: "The Sunshine Condominium", address: "1 Sunshine Terrace, Singapore 535689" },
-  { name: "University of the Arts Singapore", address: "111 Middle Road, National Design Centre, #02-01, Singapore 188969" },
+  { name: "University of the Arts Singapore Ltd", address: "111 Middle Road, National Design Centre, #02-01, Singapore 188969" },
   { name: "Yishun Innova Junior College", address: "3 Yishun Ring Rd, Singapore 768675" },
 ];

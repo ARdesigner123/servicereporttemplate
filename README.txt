@@ -80,7 +80,8 @@ EMAIL SETUP (free, sends from a Gmail account)
                MAIL_FROM_NAME = sender name (default "MQuest Pte Ltd").
   4. Deployments > ... > Redeploy.
   Gmail allows about 500 emails a day. Customers see the email as coming from that
-  Gmail address and their replies go to it.
+  Gmail address; their replies go to enquiries@mquestsys.com (change it with
+  MAIL_REPLY_TO).
 
 TEST ON THIS COMPUTER
   npm install       (first time only)

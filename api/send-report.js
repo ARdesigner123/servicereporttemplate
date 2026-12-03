@@ -10,7 +10,7 @@
 // Optional:
 //   SMTP_HOST / SMTP_PORT   another provider (default: Gmail, smtp.gmail.com port 465)
 //   MAIL_FROM_NAME          name shown as the sender (default "MQuest Pte Ltd")
-//   MAIL_REPLY_TO           where customer replies go (default: SMTP_USER)
+//   MAIL_REPLY_TO           where customer replies go (default: enquiries@mquestsys.com)
 //   MAIL_BCC                also send a copy here, e.g. the office inbox
 // Local testing: EMAIL_MOCK=1 builds the email without sending it.
 
@@ -70,23 +70,24 @@ export function buildMessage(report, to) {
   const text = [
     "Dear Customer,", "",
     intro, "",
-    "If you have any questions, please reply to this email or call us at (65) 63772377.", "",
+    "If you have any questions, please reply to this email or call us at +65 6377 2377.", "",
     "Thank you,",
     company,
-    "8 Kaki Bukit Road 2, #03-01/02, Singapore 417841",
-    "Tel: (65) 63772377",
+    "57 Genting Lane, #04-00 Gani Building, Singapore 349564",
+    "Tel: +65 6377 2377",
+    "Email: enquiries@mquestsys.com",
   ].join("\n");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.5;color:#1d2733">
 <p>Dear Customer,</p>
 <p>${escHtml(intro)}</p>
-<p>If you have any questions, please reply to this email or call us at (65) 63772377.</p>
-<p>Thank you,<br><strong>${escHtml(company)}</strong><br>8 Kaki Bukit Road 2, #03-01/02, Singapore 417841<br>Tel: (65) 63772377</p>
+<p>If you have any questions, please reply to this email or call us at +65 6377 2377.</p>
+<p>Thank you,<br><strong>${escHtml(company)}</strong><br>57 Genting Lane, #04-00 Gani Building, Singapore 349564<br>Tel: +65 6377 2377<br>Email: <a href="mailto:enquiries@mquestsys.com">enquiries@mquestsys.com</a></p>
 </div>`;
 
   return {
     from: { name: company, address: from },
     to,
-    replyTo: process.env.MAIL_REPLY_TO || from,
+    replyTo: process.env.MAIL_REPLY_TO || "enquiries@mquestsys.com",
     ...(process.env.MAIL_BCC ? { bcc: process.env.MAIL_BCC } : {}),
     subject,
     text,

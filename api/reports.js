@@ -3,6 +3,9 @@
 //   GET                       list saved reports                     (admin password needed)
 //   GET ?id=123               one report with all its fields         (admin password needed)
 //   GET ?id=123&pdf=1         the PDF file that was downloaded       (admin password needed)
+//   GET ?mine=1               this browser's own reports, for the History button
+//   GET ?mine=1&uid=...       one of them with all its fields, to continue editing it
+//                             (both need the browser's random visitor id in "x-visitor-id")
 // The admin password is the ADMIN_PASSWORD environment variable in Vercel, sent in
 // the "x-admin-password" header by admin.html.
 
@@ -14,6 +17,7 @@ export const config = { maxDuration: 30 };
 const MAX_PDF_BASE64 = 3_500_000; // ~2.6 MB PDF (Vercel's request limit is 4.5 MB)
 const MAX_DATA_JSON = 600_000;    // form fields + two signature images
 const UID_RE = /^[A-Za-z0-9-]{8,64}$/;
+const VISITOR_RE = /^[A-Za-z0-9-]{16,64}$/;
 const LANGS = new Set(["en", "zh", "ms", "ta"]);
 
 const str = (v, max = 500) => (typeof v === "string" ? v.slice(0, max) : "");
@@ -30,6 +34,7 @@ function isAdmin(req) {
 async function saveReport(req, res) {
   const body = req.body || {};
   const { uid, lang, data, pdfBase64, fileName } = body;
+  const ownerId = typeof body.visitorId === "string" && VISITOR_RE.test(body.visitorId) ? body.visitorId : null;
   if (typeof uid !== "string" || !UID_RE.test(uid)) return res.status(400).json({ error: "Invalid report id." });
   if (!data || typeof data !== "object" || Array.isArray(data)) return res.status(400).json({ error: "Missing report data." });
   const dataJson = JSON.stringify(data);
@@ -44,8 +49,8 @@ async function saveReport(req, res) {
   const rows = await query(
     `INSERT INTO service_reports
        (report_uid, ref_no, customer, date_attend, serviced_by, accepted_by, job_type, language, data, pdf_filename, pdf_base64,
-        user_name, contact_no, address)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text::jsonb, $10, $11, $12, $13, $14)
+        user_name, contact_no, address, owner_id)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text::jsonb, $10, $11, $12, $13, $14, $15)
      ON CONFLICT (report_uid) DO UPDATE SET
        updated_at = now(),
        download_count = service_reports.download_count + 1,
@@ -53,7 +58,8 @@ async function saveReport(req, res) {
        serviced_by = EXCLUDED.serviced_by, accepted_by = EXCLUDED.accepted_by, job_type = EXCLUDED.job_type,
        language = EXCLUDED.language, data = EXCLUDED.data,
        pdf_filename = EXCLUDED.pdf_filename, pdf_base64 = EXCLUDED.pdf_base64,
-       user_name = EXCLUDED.user_name, contact_no = EXCLUDED.contact_no, address = EXCLUDED.address
+       user_name = EXCLUDED.user_name, contact_no = EXCLUDED.contact_no, address = EXCLUDED.address,
+       owner_id = COALESCE(service_reports.owner_id, EXCLUDED.owner_id)  -- stays with the browser that first saved it
      RETURNING id, download_count`,
     [
       uid,
@@ -70,9 +76,35 @@ async function saveReport(req, res) {
       str(data.user, 200),
       str(data.contact, 60),
       str(data.address, 1000),
+      ownerId,
     ]
   );
   return res.status(200).json({ ok: true, id: Number(rows[0].id), downloads: rows[0].download_count });
+}
+
+// History: the reports saved from this browser (identified by its random visitor id).
+async function readMine(req, res) {
+  res.setHeader("Cache-Control", "no-store");
+  const owner = req.headers["x-visitor-id"];
+  if (typeof owner !== "string" || !VISITOR_RE.test(owner)) return res.status(400).json({ error: "This browser has no history id." });
+  const uid = req.query?.uid;
+  if (uid != null) {
+    if (typeof uid !== "string" || !UID_RE.test(uid)) return res.status(400).json({ error: "Invalid report id." });
+    const rows = await query(
+      `SELECT report_uid, ref_no, language, data, customer_email, updated_at
+         FROM service_reports WHERE report_uid = $1 AND owner_id = $2`,
+      [uid, owner]
+    );
+    if (!rows.length) return res.status(404).json({ error: "Report not found on this device." });
+    return res.status(200).json({ report: rows[0] });
+  }
+  const rows = await query(
+    `SELECT report_uid, ref_no, customer, date_attend, created_at, updated_at, download_count,
+            customer_email, language, data->>'sectionMode' AS section_mode
+       FROM service_reports WHERE owner_id = $1 ORDER BY updated_at DESC LIMIT 300`,
+    [owner]
+  );
+  return res.status(200).json({ reports: rows });
 }
 
 async function readReports(req, res) {
@@ -118,7 +150,7 @@ async function readReports(req, res) {
 export default async function handler(req, res) {
   try {
     if (req.method === "POST") return await saveReport(req, res);
-    if (req.method === "GET") return await readReports(req, res);
+    if (req.method === "GET") return req.query?.mine ? await readMine(req, res) : await readReports(req, res);
     res.setHeader("Allow", "GET, POST");
     return res.status(405).json({ error: "Method not allowed" });
   } catch (error) {

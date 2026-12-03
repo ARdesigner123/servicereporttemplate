@@ -85,7 +85,7 @@
   .title-row h1 { white-space: nowrap; flex-shrink: 0; }
   html:not([lang="en"]) .title-row h1 { white-space: normal; flex: 1 1 0; min-width: 0; }
   .ref-lbl { font-size: 11px; font-weight: bold; white-space: nowrap; margin-right: 6px; }
-  .ref input[type=text], .ref .pdf-val { flex: 0 0 auto; width: 12.5ch; font-weight: bold; padding: 6px 0; min-width: 0; }
+  .ref input[type=text], .ref .pdf-val { flex: 0 0 auto; width: 15ch; font-weight: bold; padding: 6px 0; min-width: 0; }
 
   table { width: 100%; border-collapse: collapse; table-layout: fixed; }
   td { border: 1.2px solid var(--line); vertical-align: top; padding: 4px 6px; font-size: var(--label); }
@@ -169,6 +169,39 @@
   .canvas-wrap .baseline { position: absolute; left: 6%; right: 6%; bottom: 22%; border-bottom: 1px solid #ccd; pointer-events: none; }
   .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
+  /* History button + panel */
+  .toolbar button.hist-btn { display: inline-flex; align-items: center; gap: 6px; }
+  .toolbar button.hist-btn svg { color: var(--accent); flex: 0 0 auto; }
+  .toolbar button.hist-btn[hidden] { display: none; }
+  .hist-card { max-width: 640px; max-height: min(86vh, 760px); }
+  .hist-head { display: flex; align-items: center; gap: 10px; }
+  .hist-head h2 { flex: 1; }
+  .modal button.hist-x { border: 0; background: transparent; font-size: 26px; line-height: 1; padding: 4px 10px; color: #5d6b7a; }
+  .modal button.hist-x:hover { background: #eef2f4; }
+  .hist-card input[type=search] {
+    width: 100%; font: 16px var(--font); padding: 10px 12px; border: 1px solid #b9c2cc; border-radius: 6px; outline: none;
+  }
+  .hist-card input[type=search]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(31,111,181,.18); }
+  .hist-list { overflow-y: auto; flex: 1 1 auto; min-height: 120px; margin: 0 -4px; padding: 2px 4px; display: flex; flex-direction: column; gap: 8px; }
+  .modal button.hist-item {
+    display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; width: 100%; text-align: left;
+    font: 14px var(--font); padding: 12px 14px; border: 1px solid #d5dce3; border-radius: 8px; background: #fff; color: var(--ink);
+  }
+  .modal button.hist-item:hover, .modal button.hist-item:focus-visible { border-color: var(--accent); background: #f5f9fd; outline: none; }
+  .modal button.hist-item.current { border-color: var(--accent); box-shadow: inset 4px 0 0 var(--accent); }
+  .modal button.hist-item:disabled { cursor: default; }
+  .hist-ref { font-weight: bold; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .hist-cust { color: #334; overflow: hidden; text-overflow: ellipsis; }
+  .hist-meta { grid-column: 1; color: #5d6b7a; font-size: 12.5px; }
+  .hist-tags { grid-column: 1; display: flex; flex-wrap: wrap; gap: 6px; }
+  .hist-tag { font-size: 11.5px; padding: 2px 8px; border-radius: 999px; background: #eef2f4; color: #3d4954; }
+  .hist-tag.ok { background: #e6f4ea; color: #1e6b37; }
+  .hist-tag.cur { background: #e3eefa; color: #0f4a80; font-weight: bold; }
+  .hist-tag.warn { background: #fff4e5; color: #8a4b00; }
+  .hist-go { grid-column: 2; grid-row: 1 / span 3; color: var(--accent); font-weight: bold; white-space: nowrap; }
+  .hist-note { color: #5d6b7a; text-align: center; padding: 28px 10px; font-size: 14px; }
+  .hist-note.err { color: #b42318; }
+
   /* Email popup */
   .email-card { max-width: 460px; }
   .email-lbl { font: bold 13px var(--font); margin-top: 4px; display: block; }
@@ -180,7 +213,8 @@
   .email-msg { min-height: 18px; font-size: 13px; margin: 8px 0 4px; color: #b42318; }
   .email-msg.busy { color: #1f6fb5; }
   @media (max-width: 600px) {
-    #emailModal { align-items: flex-end; padding: 0; }
+    #emailModal, #histModal { align-items: flex-end; padding: 0; }
+    .hist-card { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
     .email-card { max-width: none; border-radius: 14px 14px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
     .email-card .modal-actions button { flex: 1 1 0; padding: 13px 10px; }
   }
@@ -286,6 +320,10 @@
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg>
     <span id="visitorCount"></span>
   </span>
+  <button id="btnHistory" class="hist-btn" hidden>
+    <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+    <span data-i18n="btnHistory">History</span>
+  </button>
   <div class="hint"><span data-i18n="hint">Your work is saved automatically on this device. Fill in the form, then press Download PDF. Tap a signature box to sign with your finger, stylus or mouse.</span> <span data-i18n="hintTranslate"></span> <span data-i18n="hintVoice" id="hintVoice" hidden></span></div>
   <div class="status" id="status" role="status" aria-live="polite"></div>
 </div>
@@ -465,6 +503,19 @@
   </div>
 </div>
 
+<!-- History: this device's saved reports; open one to continue editing -->
+<div class="modal" id="histModal" role="dialog" aria-modal="true" aria-labelledby="histTitle">
+  <div class="modal-card hist-card">
+    <div class="hist-head">
+      <h2 id="histTitle" data-i18n="historyTitle">My reports</h2>
+      <button type="button" class="hist-x" id="histClose" aria-label="Close">&times;</button>
+    </div>
+    <p data-i18n="historyHelp">Reports downloaded on this device. Tap one to open it and continue editing.</p>
+    <input type="search" id="histSearch" autocomplete="off" placeholder="Search ref no or customer..." data-i18n-ph="historySearch">
+    <div class="hist-list" id="histList" role="list"></div>
+  </div>
+</div>
+
 <!-- After Download PDF: offer to email the customer a copy -->
 <div class="modal" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="emailTitle">
   <div class="modal-card email-card">
@@ -563,12 +614,14 @@
   let reportUid = "";
   let translatedFor = {}; // field id -> { lang, value } already translated, so it is not sent again
   let customerEmail = "";  // last address this report was emailed to (pre-fills the email popup)
+  let savedSnapshot = "";  // fingerprint of the form when it was last saved to records (Download PDF)
+  let markSavedOnLoad = false; // set when a report was just reopened from History
   function newUid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return "r-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
   }
   function save() {
-    const data = { signatures, __uid: reportUid, __translated: translatedFor, __customerEmail: customerEmail };
+    const data = { signatures, __uid: reportUid, __translated: translatedFor, __customerEmail: customerEmail, __savedSnapshot: savedSnapshot };
     saveables().forEach((el) => { data[el.id] = el.type === "checkbox" ? el.checked : el.value; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
   }
@@ -586,9 +639,25 @@
     if (data.signatures) Object.assign(signatures, data.signatures);
     if (typeof data.__uid === "string") reportUid = data.__uid;
     if (typeof data.__customerEmail === "string") customerEmail = data.__customerEmail;
+    if (typeof data.__savedSnapshot === "string") savedSnapshot = data.__savedSnapshot;
+    if (data.__markSaved) markSavedOnLoad = true;
     if (data.__translated && typeof data.__translated === "object") translatedFor = data.__translated;
   }
   document.addEventListener("input", (e) => { if (e.target.matches("[data-save]")) save(); });
+
+  // A short fingerprint of everything on the form, to tell whether it changed since it was saved.
+  function formSnapshot() {
+    const parts = [...saveables()].map((el) => el.id + "=" + (el.type === "checkbox" ? el.checked : el.value));
+    parts.push(signatures.sigMquest || "", signatures.sigCustomer || "");
+    const str = parts.join("\u0001");
+    let h1 = 5381, h2 = 52711;
+    for (let i = 0; i < str.length; i++) { const c = str.charCodeAt(i); h1 = (h1 * 33) ^ c; h2 = (h2 * 31) ^ c; }
+    return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + "-" + str.length;
+  }
+  let blankSnapshot = ""; // the fingerprint of an empty form (set at start-up)
+  const formIsBlank = () => formSnapshot() === blankSnapshot;
+  // True when the form has something on it that has not been saved by Download PDF.
+  const hasUnsavedChanges = () => !formIsBlank() && formSnapshot() !== savedSnapshot;
 
   /* ---------- Section tabs: Problem description & resolution | Service performed ---------- */
   const SECTION_TABS = { problem: ["tabProblem", "panelProblem"], service: ["tabService", "panelService"] };
@@ -747,6 +816,7 @@
 
   /* ---------- Required fields check ---------- */
   function customerName() {
+    if (sel.value === "") return ""; // nothing chosen (Number("") would be 0, the first customer)
     return sel.value === OTHER ? $("customerOther").value.trim() : ((customers[Number(sel.value)] || {}).name || "");
   }
   function reportFileName() {
@@ -901,7 +971,9 @@
     // Store the report (all fields + the same PDF) so it can be viewed later on the records page.
     setStatus(t("saving"), "busy");
     try {
+      const snapshotAtSave = formSnapshot();
       await saveToRecords(pdf, fileName);
+      savedSnapshot = snapshotAtSave; save();
       setStatus(t("saved"), "ok", 6000);
       openEmailModal();
     } catch (err) {
@@ -986,7 +1058,7 @@
       r = await fetch("/api/reports", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ uid: reportUid, lang, data: collectReport(), pdfBase64, fileName }),
+        body: JSON.stringify({ uid: reportUid, lang, data: collectReport(), pdfBase64, fileName, visitorId: getVisitorId() }),
       });
     } catch (e) {
       throw new Error("No connection to the records server.");
@@ -1302,15 +1374,19 @@
     $("visitors").setAttribute("aria-label", title);
     $("visitors").hidden = false;
   }
-  async function loadVisitors() {
-    let id = null;
+  // This browser's random id (created the first time). Null if the browser blocks storage.
+  function getVisitorId() {
     try {
-      id = localStorage.getItem(VISITOR_KEY);
+      let id = localStorage.getItem(VISITOR_KEY);
       if (!id || !/^[A-Za-z0-9-]{16,64}$/.test(id)) {
         localStorage.setItem(VISITOR_KEY, newUid());
         id = localStorage.getItem(VISITOR_KEY);
       }
-    } catch (e) { id = null; }
+      return id && /^[A-Za-z0-9-]{16,64}$/.test(id) ? id : null;
+    } catch (e) { return null; }
+  }
+  async function loadVisitors() {
+    const id = getVisitorId();
     try {
       // Without a stored id (e.g. storage blocked) only read the count, so nobody is counted twice.
       const r = await fetch("/api/visitors", id
@@ -1323,7 +1399,129 @@
     } catch (e) { /* offline: keep it hidden */ }
   }
 
+  /* ---------- History: this device's saved reports ---------- */
+  // Lists the reports saved (Download PDF) from this browser. Opening one loads it back into
+  // the form with the same report id, so downloading it again updates that record.
+  const histModal = $("histModal"), histList = $("histList"), histSearch = $("histSearch");
+  let histReports = null, histError = "", histLoading = false, histOpening = false;
+  const histApi = (path) => fetch(path, { headers: { "x-visitor-id": getVisitorId() || "" }, cache: "no-store" })
+    .then(async (r) => {
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || "Server error " + r.status + ".");
+      return body;
+    }, () => { throw new Error("No connection to the server."); });
+  const fmtWhen = (iso) => {
+    const d = new Date(iso);
+    return isNaN(d) ? "" : d.toLocaleString(lang === "en" ? "en-SG" : lang === "zh" ? "zh-CN" : lang === "ms" ? "ms-MY" : "ta-IN",
+      { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
+  };
+  const escHtml = (v) => String(v == null ? "" : v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  function renderHistory() {
+    $("histClose").setAttribute("aria-label", t("historyClose"));
+    if (histLoading && !histReports) { histList.innerHTML = `<div class="hist-note">${escHtml(t("historyLoading"))}</div>`; return; }
+    if (histError) { histList.innerHTML = `<div class="hist-note err">${escHtml(t("historyError", { error: histError }))}</div>`; return; }
+    const all = histReports || [];
+    const q = histSearch.value.trim().toLowerCase();
+    const list = q ? all.filter((r) => [r.ref_no, r.customer, r.date_attend, r.customer_email].some((v) => String(v || "").toLowerCase().includes(q))) : all;
+    const dirty = hasUnsavedChanges();
+    let html = "";
+    // The form that is open now but was never downloaded is not in the database: show it first.
+    if (!q && !all.some((r) => r.report_uid === reportUid) && !formIsBlank()) {
+      const ref = refInput.value ? REF_PREFIX + refInput.value : t("historyNoRef");
+      html += `<button type="button" class="hist-item current" disabled role="listitem">
+        <span class="hist-ref">${escHtml(ref)}</span><span class="hist-go"></span>
+        <span class="hist-meta">${escHtml(customerName() || "")}</span>
+        <span class="hist-tags"><span class="hist-tag cur">${escHtml(t("historyCurrent"))}</span><span class="hist-tag warn">${escHtml(t("historyCurrentForm"))}</span></span>
+      </button>`;
+    }
+    html += list.map((r) => {
+      const isCurrent = r.report_uid === reportUid;
+      const tags = [
+        `<span class="hist-tag">${escHtml(t(r.section_mode === "service" ? "tagService" : "tagProblem"))}</span>`,
+        r.customer_email ? `<span class="hist-tag ok" title="${escHtml(r.customer_email)}">${escHtml(t("historyEmailed"))}</span>` : "",
+        isCurrent ? `<span class="hist-tag cur">${escHtml(t("historyCurrent"))}</span>` : "",
+        isCurrent && dirty ? `<span class="hist-tag warn">${escHtml(t("historyUnsaved"))}</span>` : "",
+      ].join("");
+      const meta = [r.customer, r.date_attend ? t("historyAttended", { date: r.date_attend }) : "", t("historyLastSaved", { time: fmtWhen(r.updated_at) })]
+        .filter(Boolean).map(escHtml).join(" &middot; ");
+      return `<button type="button" class="hist-item${isCurrent ? " current" : ""}" data-uid="${escHtml(r.report_uid)}" role="listitem">
+        <span class="hist-ref">${escHtml(r.ref_no || t("historyNoRef"))}</span>
+        <span class="hist-go">${isCurrent ? "" : escHtml(t("historyOpen")) + " &rsaquo;"}</span>
+        <span class="hist-meta">${meta}</span>
+        <span class="hist-tags">${tags}</span>
+      </button>`;
+    }).join("");
+    if (!list.length) html += `<div class="hist-note">${escHtml(t(all.length ? "historyNoMatch" : "historyEmpty"))}</div>`;
+    histList.innerHTML = html;
+  }
+
+  async function openHistory() {
+    histSearch.value = "";
+    histError = "";
+    histModal.classList.add("open");
+    histLoading = true;
+    renderHistory();
+    setTimeout(() => histSearch.focus(), 50);
+    try {
+      histReports = (await histApi("/api/reports?mine=1")).reports || [];
+    } catch (err) {
+      histError = err.message;
+    } finally {
+      histLoading = false;
+      renderHistory();
+    }
+  }
+  function closeHistory() {
+    if (histOpening) return;
+    histModal.classList.remove("open");
+    $("btnHistory").focus();
+  }
+
+  async function openFromHistory(uid) {
+    if (histOpening) return;
+    if (uid === reportUid) { closeHistory(); return; } // already open
+    if (hasUnsavedChanges() && !confirm(t("historyConfirm"))) return;
+    histOpening = true;
+    const item = histList.querySelector(`[data-uid="${CSS.escape(uid)}"] .hist-go`);
+    if (item) item.textContent = t("historyOpening");
+    try {
+      const r = (await histApi("/api/reports?mine=1&uid=" + encodeURIComponent(uid))).report;
+      const d = r.data || {};
+      const reportLang = I18N[r.language] ? r.language : "en";
+      // Rebuild the saved draft exactly as the form stores it, then reload so every part of the
+      // form (customer, dates, tabs, signatures, language) is set up the normal way.
+      const draft = { signatures: d.signatures && typeof d.signatures === "object" ? d.signatures : {} };
+      saveables().forEach((el) => { if (el.id in d) draft[el.id] = d[el.id]; });
+      draft.__uid = r.report_uid;
+      draft.__customerEmail = r.customer_email || "";
+      draft.__translated = {};
+      TRANSLATABLE.forEach((id) => { if (typeof d[id] === "string" && d[id]) draft.__translated[id] = { lang: reportLang, value: d[id] }; });
+      draft.__markSaved = true; // what is loaded is what was saved
+      localStorage.setItem(STORE_KEY, JSON.stringify(draft));
+      localStorage.setItem(LANG_KEY, reportLang);
+      try { sessionStorage.setItem("mquest-opened", r.ref_no || t("historyNoRef")); } catch (e) {}
+      window.scrollTo(0, 0);
+      location.reload();
+    } catch (err) {
+      histOpening = false;
+      histError = err.message;
+      renderHistory();
+    }
+  }
+
+  $("btnHistory").addEventListener("click", openHistory);
+  $("histClose").addEventListener("click", closeHistory);
+  histModal.addEventListener("click", (e) => { if (e.target === histModal) closeHistory(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && histModal.classList.contains("open")) closeHistory(); });
+  histSearch.addEventListener("input", renderHistory);
+  histList.addEventListener("click", (e) => {
+    const b = e.target.closest("button.hist-item[data-uid]");
+    if (b) openFromHistory(b.dataset.uid);
+  });
+
   /* ---------- Init ---------- */
+  blankSnapshot = formSnapshot();
   load();
   if (!reportUid) reportUid = newUid();
   setSection($("sectionMode").value);
@@ -1334,6 +1532,12 @@
   $("dateAttend")._sync(); $("dateResolution")._sync();
   Object.keys(signatures).forEach(renderSig);
   requestAnimationFrame(() => document.querySelectorAll("textarea").forEach(autoGrow));
+  if (markSavedOnLoad) { savedSnapshot = formSnapshot(); markSavedOnLoad = false; save(); }
+  if (getVisitorId()) $("btnHistory").hidden = false;
+  try {
+    const opened = sessionStorage.getItem("mquest-opened");
+    if (opened) { sessionStorage.removeItem("mquest-opened"); setStatus(t("historyOpened", { ref: opened }), "ok", 9000); }
+  } catch (e) {}
   loadVisitors();
 })();
 </script>

@@ -24,8 +24,13 @@ WHAT IT DOES
     add to the count. The same person on another device or browser, or after clearing
     the browser's data, counts as a new visitor. Stored in the same Neon database
     (table site_visitors); no names or IP addresses are kept.
-  - Records page (/admin): password-protected list of saved reports. Search, open a
-    report to see every field and signature, download its PDF again, export CSV.
+  - After "Download PDF", a pop-up offers to email the customer a copy: type their
+    email address and press Send (or "No thanks"). The PDF stored in the database is
+    attached. Each report can be emailed at most 5 times.
+  - Records page (/admin): password-protected list of saved reports showing customer,
+    user, contact no and the email the PDF was sent to. Search by any of these, open a
+    report to see every field and signature, "View PDF" (opens the form full-size),
+    "Download PDF", export CSV.
     Downloading the same report again updates its record instead of adding a new one.
 
 FILES
@@ -55,6 +60,21 @@ ONE-TIME SETUP (free Neon database + Vercel)
   0.3-0.5 MB, so roughly 1,000+ reports fit. Translation quality from the free service
   is fair, weaker for Tamil <-> Malay. For better translations later, add
   ANTHROPIC_API_KEY (paid) and Claude is used instead.
+
+EMAIL SETUP (free, sends from a Gmail account)
+  1. Use (or create) the Gmail account that should send the reports, e.g. the
+     company's Gmail. Turn on 2-Step Verification for it:
+     myaccount.google.com > Security > 2-Step Verification.
+  2. Create an app password: myaccount.google.com/apppasswords > name it
+     "Service report" > Create. Copy the 16-letter password Google shows.
+  3. In Vercel > project > Settings > Environment Variables, add (all environments):
+       SMTP_USER  = that Gmail address
+       SMTP_PASS  = the 16-letter app password
+     Optional: MAIL_BCC = an address that gets a copy of every email sent,
+               MAIL_FROM_NAME = sender name (default "MQuest Pte Ltd").
+  4. Deployments > ... > Redeploy.
+  Gmail allows about 500 emails a day. Customers see the email as coming from that
+  Gmail address and their replies go to it.
 
 TEST ON THIS COMPUTER
   npm install       (first time only)

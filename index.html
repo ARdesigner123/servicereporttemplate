@@ -169,6 +169,22 @@
   .canvas-wrap .baseline { position: absolute; left: 6%; right: 6%; bottom: 22%; border-bottom: 1px solid #ccd; pointer-events: none; }
   .modal-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 
+  /* Email popup */
+  .email-card { max-width: 460px; }
+  .email-lbl { font: bold 13px var(--font); margin-top: 4px; display: block; }
+  .email-card input[type=email] {
+    width: 100%; margin-top: 6px; font: 16px var(--font); padding: 11px 12px;
+    border: 1px solid #b9c2cc; border-radius: 6px; outline: none; background: #fff;
+  }
+  .email-card input[type=email]:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(31,111,181,.18); }
+  .email-msg { min-height: 18px; font-size: 13px; margin: 8px 0 4px; color: #b42318; }
+  .email-msg.busy { color: #1f6fb5; }
+  @media (max-width: 600px) {
+    #emailModal { align-items: flex-end; padding: 0; }
+    .email-card { max-width: none; border-radius: 14px 14px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
+    .email-card .modal-actions button { flex: 1 1 0; padding: 13px 10px; }
+  }
+
   /* Missing required field highlight */
   .missing { background: #fff1f0 !important; box-shadow: inset 0 0 0 2px #e5484d; }
   .toolbar button:disabled { opacity: .6; cursor: wait; }
@@ -449,6 +465,24 @@
   </div>
 </div>
 
+<!-- After Download PDF: offer to email the customer a copy -->
+<div class="modal" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="emailTitle">
+  <div class="modal-card email-card">
+    <h2 id="emailTitle" data-i18n="emailTitle">Email a copy to the customer?</h2>
+    <p data-i18n="emailText">The PDF has been downloaded and saved. To send the customer a copy, enter their email address.</p>
+    <form id="emailForm" novalidate>
+      <label for="customerEmail" class="email-lbl" data-i18n="emailLabel">Customer's email address</label>
+      <input type="email" id="customerEmail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"
+             maxlength="254" placeholder="e.g. name@gmail.com" data-i18n-ph="emailPh">
+      <div class="email-msg" id="emailMsg" role="alert"></div>
+      <div class="modal-actions">
+        <button type="button" id="emailSkip" data-i18n="emailSkip">No thanks</button>
+        <button type="submit" class="primary" id="emailSend" data-i18n="emailSend">Send</button>
+      </div>
+    </form>
+  </div>
+</div>
+
 <div id="pdfStage" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
@@ -528,12 +562,13 @@
   const saveables = () => document.querySelectorAll("[data-save]");
   let reportUid = "";
   let translatedFor = {}; // field id -> { lang, value } already translated, so it is not sent again
+  let customerEmail = "";  // last address this report was emailed to (pre-fills the email popup)
   function newUid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return "r-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
   }
   function save() {
-    const data = { signatures, __uid: reportUid, __translated: translatedFor };
+    const data = { signatures, __uid: reportUid, __translated: translatedFor, __customerEmail: customerEmail };
     saveables().forEach((el) => { data[el.id] = el.type === "checkbox" ? el.checked : el.value; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
   }
@@ -550,6 +585,7 @@
     });
     if (data.signatures) Object.assign(signatures, data.signatures);
     if (typeof data.__uid === "string") reportUid = data.__uid;
+    if (typeof data.__customerEmail === "string") customerEmail = data.__customerEmail;
     if (data.__translated && typeof data.__translated === "object") translatedFor = data.__translated;
   }
   document.addEventListener("input", (e) => { if (e.target.matches("[data-save]")) save(); });
@@ -793,7 +829,7 @@
     return copy;
   }
 
-  async function renderPdf() {
+  async function renderPdf(scale = 3) {
     if (!window.html2canvas || !window.jspdf) throw new Error("PDF tools did not load. Check your internet connection and refresh the page.");
     const stage = $("pdfStage");
     stage.innerHTML = "";
@@ -801,7 +837,7 @@
     stage.appendChild(copy);
     try {
       await Promise.all([...copy.querySelectorAll("img")].map((img) => img.complete ? 0 : new Promise((r) => { img.onload = img.onerror = r; })));
-      const canvas = await html2canvas(copy, { scale: 2, backgroundColor: "#ffffff", useCORS: true, windowWidth: 1024, logging: false });
+      const canvas = await html2canvas(copy, { scale, backgroundColor: "#ffffff", useCORS: true, windowWidth: 1024, logging: false });
       const { jsPDF } = window.jspdf;
       const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
       const pageW = 210, pageH = 297;
@@ -850,7 +886,9 @@
         await Promise.allSettled([...pendingTranslations]);
       }
       btn.textContent = t("creatingPdf");
-      pdf = await renderPdf();
+      // Sharp (3x) rendering; if that file would be too big to store, use 2x.
+      pdf = await renderPdf(3);
+      if (pdf.output("datauristring").length > 3300000) pdf = await renderPdf(2);
       fileName = (reportFileName() || "Service Report") + ".pdf";
       pdf.save(fileName);
     } catch (err) {
@@ -865,8 +903,65 @@
     try {
       await saveToRecords(pdf, fileName);
       setStatus(t("saved"), "ok", 6000);
+      openEmailModal();
     } catch (err) {
       setStatus(t("saveFailed", { error: err.message }), "err");
+    }
+  });
+
+  /* ---------- Email a copy to the customer ---------- */
+  const emailModal = $("emailModal"), emailInput = $("customerEmail"), emailMsg = $("emailMsg");
+  const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$/;
+  let emailBusy = false;
+  function openEmailModal() {
+    emailInput.value = customerEmail;
+    emailMsg.textContent = ""; emailMsg.className = "email-msg";
+    emailInput.classList.remove("missing");
+    emailModal.classList.add("open");
+    setTimeout(() => emailInput.focus(), 50);
+  }
+  function closeEmailModal() {
+    if (emailBusy) return;
+    emailModal.classList.remove("open");
+    $("btnPdf").focus();
+  }
+  $("emailSkip").addEventListener("click", closeEmailModal);
+  emailModal.addEventListener("click", (e) => { if (e.target === emailModal) closeEmailModal(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && emailModal.classList.contains("open")) closeEmailModal(); });
+  emailInput.addEventListener("input", () => { emailInput.classList.remove("missing"); emailMsg.textContent = ""; });
+  $("emailForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (emailBusy) return;
+    const email = emailInput.value.trim();
+    if (!EMAIL_RE.test(email)) {
+      emailInput.classList.add("missing");
+      emailMsg.className = "email-msg"; emailMsg.textContent = t("emailInvalid");
+      emailInput.focus();
+      return;
+    }
+    emailBusy = true;
+    $("emailSend").disabled = $("emailSkip").disabled = true;
+    emailMsg.className = "email-msg busy"; emailMsg.textContent = t("emailSending");
+    try {
+      let r;
+      try {
+        r = await fetch("/api/send-report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ uid: reportUid, email }),
+        });
+      } catch (err) { throw new Error("No connection to the server."); }
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body.error || "Server error " + r.status + ".");
+      customerEmail = email; save();
+      emailBusy = false;
+      closeEmailModal();
+      setStatus(t("emailSent", { email }), "ok", 8000);
+    } catch (err) {
+      emailMsg.className = "email-msg"; emailMsg.textContent = t("emailFailed", { error: err.message });
+    } finally {
+      emailBusy = false;
+      $("emailSend").disabled = $("emailSkip").disabled = false;
     }
   });
 

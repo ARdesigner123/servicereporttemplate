@@ -43,15 +43,17 @@ async function saveReport(req, res) {
 
   const rows = await query(
     `INSERT INTO service_reports
-       (report_uid, ref_no, customer, date_attend, serviced_by, accepted_by, job_type, language, data, pdf_filename, pdf_base64)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text::jsonb, $10, $11)
+       (report_uid, ref_no, customer, date_attend, serviced_by, accepted_by, job_type, language, data, pdf_filename, pdf_base64,
+        user_name, contact_no, address)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::text::jsonb, $10, $11, $12, $13, $14)
      ON CONFLICT (report_uid) DO UPDATE SET
        updated_at = now(),
        download_count = service_reports.download_count + 1,
        ref_no = EXCLUDED.ref_no, customer = EXCLUDED.customer, date_attend = EXCLUDED.date_attend,
        serviced_by = EXCLUDED.serviced_by, accepted_by = EXCLUDED.accepted_by, job_type = EXCLUDED.job_type,
        language = EXCLUDED.language, data = EXCLUDED.data,
-       pdf_filename = EXCLUDED.pdf_filename, pdf_base64 = EXCLUDED.pdf_base64
+       pdf_filename = EXCLUDED.pdf_filename, pdf_base64 = EXCLUDED.pdf_base64,
+       user_name = EXCLUDED.user_name, contact_no = EXCLUDED.contact_no, address = EXCLUDED.address
      RETURNING id, download_count`,
     [
       uid,
@@ -65,6 +67,9 @@ async function saveReport(req, res) {
       dataJson,
       str(fileName, 200) || "Service Report.pdf",
       pdf,
+      str(data.user, 200),
+      str(data.contact, 60),
+      str(data.address, 1000),
     ]
   );
   return res.status(200).json({ ok: true, id: Number(rows[0].id), downloads: rows[0].download_count });
@@ -86,12 +91,14 @@ async function readReports(req, res) {
       const buf = Buffer.from(rows[0].pdf_base64, "base64");
       const name = (rows[0].pdf_filename || "Service Report.pdf").replace(/[^\w .()-]+/g, "_");
       res.setHeader("Content-Type", "application/pdf");
-      res.setHeader("Content-Disposition", `attachment; filename="${name}"`);
+      // ?pdf=view opens it in the browser's PDF viewer; ?pdf=1 downloads it.
+      const how = req.query.pdf === "view" ? "inline" : "attachment";
+      res.setHeader("Content-Disposition", `${how}; filename="${name}"`);
       return res.status(200).send(buf);
     }
     const rows = await query(
       `SELECT id, created_at, updated_at, download_count, language, pdf_filename, data,
-              (pdf_base64 IS NOT NULL) AS has_pdf
+              customer_email, email_count, emailed_at, (pdf_base64 IS NOT NULL) AS has_pdf
          FROM service_reports WHERE id = $1::bigint`,
       [id]
     );
@@ -101,7 +108,8 @@ async function readReports(req, res) {
 
   const rows = await query(
     `SELECT id, created_at, updated_at, download_count, ref_no, customer, date_attend,
-            serviced_by, accepted_by, job_type, language, (pdf_base64 IS NOT NULL) AS has_pdf
+            serviced_by, accepted_by, job_type, language, user_name, contact_no, address,
+            customer_email, email_count, emailed_at, (pdf_base64 IS NOT NULL) AS has_pdf
        FROM service_reports ORDER BY created_at DESC LIMIT 1000`
   );
   return res.status(200).json({ reports: rows });

@@ -36,6 +36,7 @@ const api = {
   "/api/translate": (await import(pathToFileURL(path.join(root, "api/translate.js")))).default,
   "/api/reports": (await import(pathToFileURL(path.join(root, "api/reports.js")))).default,
   "/api/visitors": (await import(pathToFileURL(path.join(root, "api/visitors.js")))).default,
+  "/api/send-report": (await import(pathToFileURL(path.join(root, "api/send-report.js")))).default,
 };
 
 const TYPES = {

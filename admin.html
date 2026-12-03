@@ -37,6 +37,9 @@
   tbody tr:hover { background: #f2f8ff; }
   td.wrap { white-space: normal; min-width: 180px; }
   .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; background: #e8f1fa; color: #1f4f80; }
+  .pill.sent { background: #e6f4ea; color: #1e6b37; }
+  .muted { color: var(--muted); font-size: 12px; }
+  td a { color: var(--accent); }
   .empty { text-align: center; color: var(--muted); padding: 30px; }
   /* detail panel */
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45); display: none; align-items: flex-start; justify-content: center; padding: 24px 12px; overflow-y: auto; z-index: 20; }
@@ -77,7 +80,7 @@
 
   <section id="listView" hidden>
     <div class="bar">
-      <input type="search" id="search" placeholder="Search ref no, customer, names...">
+      <input type="search" id="search" placeholder="Search ref no, customer, user, phone, email, names...">
       <span class="count" id="count"></span>
       <button id="btnRefresh">Refresh</button>
       <button id="btnCsv">Export CSV</button>
@@ -85,7 +88,7 @@
     <div class="card table-wrap" style="padding:0">
       <table>
         <thead><tr>
-          <th>Saved</th><th>Ref No</th><th>Customer</th><th>Date attend</th><th>Serviced by</th><th>Accepted by</th><th>Job</th><th>Language</th><th>Downloads</th>
+          <th>Saved</th><th>Ref No</th><th>Customer</th><th>User</th><th>Contact no</th><th>Date attend</th><th>Serviced by</th><th>Job</th><th>Emailed to</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -97,7 +100,8 @@
   <div class="detail">
     <div class="detail-head">
       <h2 id="dTitle">Report</h2>
-      <button class="primary" id="btnPdf">Download PDF</button>
+      <button class="primary" id="btnView">View PDF</button>
+      <button id="btnPdf">Download PDF</button>
       <button id="btnClose">Close</button>
     </div>
     <div id="dBody"></div>
@@ -154,7 +158,8 @@
   function filtered() {
     const q = $("search").value.trim().toLowerCase();
     if (!q) return reports;
-    return reports.filter((r) => [r.ref_no, r.customer, r.serviced_by, r.accepted_by, r.date_attend, r.job_type]
+    return reports.filter((r) => [r.ref_no, r.customer, r.user_name, r.contact_no, r.address, r.customer_email,
+      r.serviced_by, r.accepted_by, r.date_attend, r.job_type]
       .some((v) => String(v || "").toLowerCase().includes(q)));
   }
 
@@ -166,12 +171,12 @@
         <td>${esc(fmtTime(r.created_at))}</td>
         <td><strong>${esc(r.ref_no)}</strong></td>
         <td class="wrap">${esc(r.customer)}</td>
+        <td>${esc(r.user_name)}</td>
+        <td>${r.contact_no ? `<a href="tel:${esc(String(r.contact_no).replace(/[^\d+]/g, ""))}" onclick="event.stopPropagation()">${esc(r.contact_no)}</a>` : ""}</td>
         <td>${esc(r.date_attend)}</td>
         <td>${esc(r.serviced_by)}</td>
-        <td>${esc(r.accepted_by)}</td>
         <td>${r.job_type ? `<span class="pill">${esc(JOBS[r.job_type] || r.job_type)}</span>` : ""}</td>
-        <td>${esc(LANGS[r.language] || r.language)}</td>
-        <td>${esc(r.download_count)}</td>
+        <td>${r.customer_email ? `<span class="pill sent" title="${esc(fmtTime(r.emailed_at))}">${esc(r.customer_email)}</span>` : `<span class="muted">Not sent</span>`}</td>
       </tr>`).join("") : `<tr><td colspan="9" class="empty">${reports.length ? "No reports match your search." : "No reports yet. They appear here when someone downloads a PDF from the form."}</td></tr>`;
   }
 
@@ -188,6 +193,7 @@
         ["Ref No", d.refFull], ["Customer", d.customerName], ["Address", d.address],
         ["Date attend", d.dateAttendShow], ["Resolution date", d.dateResolutionShow],
         ["User", d.user], ["Contact no", d.contact],
+        ["Customer email", current.customer_email ? current.customer_email + "  (sent " + fmtTime(current.emailed_at) + ")" : "Not emailed"],
         // Reports use one of two tabs; older reports had "Preventive action" instead of "Recommendation".
         ...(d.sectionMode === "service"
           ? [["Service performed", d.servicePerformed]]
@@ -202,7 +208,7 @@
         ? `<figure><img src="${src}" alt="${esc(cap)}"><figcaption>${esc(cap)}</figcaption></figure>` : "";
       const s = d.signatures || {};
       $("dTitle").textContent = d.refFull || "Report #" + current.id;
-      $("btnPdf").disabled = !current.has_pdf;
+      $("btnPdf").disabled = $("btnView").disabled = !current.has_pdf;
       $("dBody").innerHTML = `
         <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v) || "&mdash;"}</dd>`).join("")}</dl>
         <div class="sigs">${sig(s.sigMquest, "MQuest signature")}${sig(s.sigCustomer, "Customer signature")}</div>
@@ -232,9 +238,30 @@
     }
   }
 
+  // Opens the stored PDF full-size in a new tab (the browser's PDF viewer), so the form can be read clearly.
+  async function viewPdf() {
+    if (!current) return;
+    const win = window.open("", "_blank"); // opened now, before waiting, so it is not blocked as a pop-up
+    $("btnView").disabled = true;
+    try {
+      const r = await api("/api/reports?id=" + encodeURIComponent(current.id) + "&pdf=view");
+      const url = URL.createObjectURL(await r.blob());
+      if (win) win.location.href = url;
+      else window.location.href = url;
+      setTimeout(() => URL.revokeObjectURL(url), 120000);
+    } catch (err) {
+      if (win) win.close();
+      alert("Could not open the PDF: " + err.message);
+    } finally {
+      $("btnView").disabled = false;
+    }
+  }
+
   function exportCsv() {
-    const cols = [["created_at", "Saved"], ["ref_no", "Ref No"], ["customer", "Customer"], ["date_attend", "Date attend"],
-      ["serviced_by", "Serviced by"], ["accepted_by", "Accepted by"], ["job_type", "Job"], ["language", "Language"], ["download_count", "Downloads"]];
+    const cols = [["created_at", "Saved"], ["ref_no", "Ref No"], ["customer", "Customer"], ["address", "Address"],
+      ["user_name", "User"], ["contact_no", "Contact no"], ["customer_email", "Customer email"], ["emailed_at", "Emailed at"],
+      ["date_attend", "Date attend"], ["serviced_by", "Serviced by"], ["accepted_by", "Accepted by"],
+      ["job_type", "Job"], ["language", "Language"], ["download_count", "Downloads"]];
     const cell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const lines = [cols.map((c) => c[1]).join(",")].concat(filtered().map((r) => cols.map(([k]) => cell(r[k])).join(",")));
     const a = document.createElement("a");
@@ -262,6 +289,7 @@
   $("rows").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) openDetail(tr.dataset.id); });
   $("rows").addEventListener("keydown", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr && e.key === "Enter") openDetail(tr.dataset.id); });
   $("btnPdf").addEventListener("click", downloadPdf);
+  $("btnView").addEventListener("click", viewPdf);
   $("btnClose").addEventListener("click", () => $("overlay").classList.remove("open"));
   $("overlay").addEventListener("click", (e) => { if (e.target === $("overlay")) $("overlay").classList.remove("open"); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") $("overlay").classList.remove("open"); });

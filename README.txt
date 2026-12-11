@@ -17,7 +17,7 @@ WHAT IT DOES
     form's language if different. Uses the browser's own speech recognition (free):
     Chrome, Edge and Safari on computers and phones; not Firefox. The site must be
     opened over https (Vercel is) and the browser will ask to allow the microphone.
-  - "Download PDF" saves the PDF on the device AND stores the report (all fields,
+  - "Submit" (below the form) saves the PDF on the device AND stores the report (all fields,
     signatures and the same PDF) in the database.
   - User icon next to "New Report": the number of unique visitors. Each browser gets
     a random id the first time (kept on the device), so opening the site again does not
@@ -25,19 +25,19 @@ WHAT IT DOES
     the browser's data, counts as a new visitor. Stored in the same Neon database
     (table site_visitors); no names or IP addresses are kept.
   - History button (next to the visitor count): lists the reports saved from this
-    device (each time Download PDF is pressed), newest first, searchable by ref no or
-    customer. Tap one to open it in the form and continue editing; press Download PDF
+    device (each time Submit is pressed), newest first, searchable by ref no or
+    customer. Tap one to open it in the form and continue editing; press Submit
     again to save the changes (the same record is updated, not copied). If the form
-    that is open has changes not downloaded yet, the site asks before replacing it.
+    that is open has changes not submitted yet, the site asks before replacing it.
     Each device only sees its own reports; the owner sees everyone's on /admin.
-  - After "Download PDF", a pop-up offers to email the customer a copy: type their
+  - After "Submit", a pop-up asks whether a copy by email is wanted: type the
     email address and press Send (or "No thanks"). The PDF stored in the database is
     attached. Each report can be emailed at most 5 times.
   - Records page (/admin): password-protected list of saved reports showing customer,
     user, contact no and the email the PDF was sent to. Search by any of these, open a
     report to see every field and signature, "View PDF" (opens the form full-size),
     "Download PDF", export CSV.
-    Downloading the same report again updates its record instead of adding a new one.
+    Submitting the same report again updates its record instead of adding a new one.
 
 FILES
   index.html      the report form            i18n.js      label text in 4 languages

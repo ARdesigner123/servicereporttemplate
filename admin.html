@@ -177,7 +177,7 @@
         <td>${esc(r.serviced_by)}</td>
         <td>${r.job_type ? `<span class="pill">${esc(JOBS[r.job_type] || r.job_type)}</span>` : ""}</td>
         <td>${r.customer_email ? `<span class="pill sent" title="${esc(fmtTime(r.emailed_at))}">${esc(r.customer_email)}</span>` : `<span class="muted">Not sent</span>`}</td>
-      </tr>`).join("") : `<tr><td colspan="9" class="empty">${reports.length ? "No reports match your search." : "No reports yet. They appear here when someone downloads a PDF from the form."}</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="9" class="empty">${reports.length ? "No reports match your search." : "No reports yet. They appear here when someone submits the form."}</td></tr>`;
   }
 
   async function openDetail(id) {
@@ -212,8 +212,8 @@
       $("dBody").innerHTML = `
         <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v) || "&mdash;"}</dd>`).join("")}</dl>
         <div class="sigs">${sig(s.sigMquest, "MQuest signature")}${sig(s.sigCustomer, "Customer signature")}</div>
-        <div class="meta">First saved ${esc(fmtTime(current.created_at))}. Last download ${esc(fmtTime(current.updated_at))}.
-          Downloaded ${esc(current.download_count)} time(s). Language: ${esc(LANGS[current.language] || current.language)}.</div>`;
+        <div class="meta">First saved ${esc(fmtTime(current.created_at))}. Last submitted ${esc(fmtTime(current.updated_at))}.
+          Submitted ${esc(current.download_count)} time(s). Language: ${esc(LANGS[current.language] || current.language)}.</div>`;
     } catch (err) {
       $("dTitle").textContent = "Could not open report";
       $("dBody").textContent = err.message;
@@ -261,7 +261,7 @@
     const cols = [["created_at", "Saved"], ["ref_no", "Ref No"], ["customer", "Customer"], ["address", "Address"],
       ["user_name", "User"], ["contact_no", "Contact no"], ["customer_email", "Customer email"], ["emailed_at", "Emailed at"],
       ["date_attend", "Date attend"], ["serviced_by", "Serviced by"], ["accepted_by", "Accepted by"],
-      ["job_type", "Job"], ["language", "Language"], ["download_count", "Downloads"]];
+      ["job_type", "Job"], ["language", "Language"], ["download_count", "Times submitted"]];
     const cell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
     const lines = [cols.map((c) => c[1]).join(",")].concat(filtered().map((r) => cols.map(([k]) => cell(r[k])).join(",")));
     const a = document.createElement("a");

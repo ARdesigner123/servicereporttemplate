@@ -218,6 +218,16 @@
     .email-card .modal-actions button { flex: 1 1 0; padding: 13px 10px; }
   }
 
+  /* Submit button under the form */
+  .submit-bar { max-width: 794px; margin: 0 auto; padding: 4px 0 40px; display: flex; justify-content: center; }
+  .submit-bar button {
+    font: bold 17px var(--font); min-width: 260px; min-height: 52px; padding: 12px 32px; border-radius: 8px;
+    border: 1px solid var(--accent); background: var(--accent); color: #fff; cursor: pointer;
+  }
+  .submit-bar button:hover { background: #185a94; }
+  .submit-bar button:focus-visible { outline: 3px solid rgba(31,111,181,.4); outline-offset: 2px; }
+  .submit-bar button:disabled { opacity: .6; cursor: wait; }
+
   /* Missing required field highlight */
   .missing { background: #fff1f0 !important; box-shadow: inset 0 0 0 2px #e5484d; }
   .toolbar button:disabled { opacity: .6; cursor: wait; }
@@ -250,6 +260,9 @@
   /* ---------- Small screens (phone) ---------- */
   @media (max-width: 600px) {
     .sheet { margin: 0; padding: 14px 12px 20px; box-shadow: none; }
+    /* Room below the button so the floating status message does not cover it. */
+    .submit-bar { padding: 16px 12px calc(96px + env(safe-area-inset-bottom)); }
+    .submit-bar button { width: 100%; }
     .head img { width: 100px; }
     .company { font-size: 10px; width: 60%; }
     h1 { font-size: 17px; }
@@ -312,7 +325,6 @@
     <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></svg>
     <select id="langSel" aria-label="Language"></select>
   </label>
-  <button class="primary" id="btnPdf" data-i18n="btnPdf">Download PDF</button>
   <button id="btnPrint" data-i18n="btnPrint">Print</button>
   <button id="btnNew" data-i18n="btnNew">New Report</button>
   <span class="visitors" id="visitors" hidden>
@@ -487,6 +499,11 @@
   </table>
 </div>
 
+<!-- Submit: downloads the PDF, saves the report, then offers an emailed copy -->
+<div class="submit-bar no-print">
+  <button type="button" id="btnSubmit" data-i18n="btnSubmit">Submit</button>
+</div>
+
 <!-- Signature modal -->
 <div class="modal" id="sigModal" aria-modal="true" role="dialog">
   <div class="modal-card">
@@ -508,19 +525,19 @@
       <h2 id="histTitle" data-i18n="historyTitle">My reports</h2>
       <button type="button" class="hist-x" id="histClose" aria-label="Close">&times;</button>
     </div>
-    <p data-i18n="historyHelp">Reports downloaded on this device. Tap one to open it and continue editing.</p>
+    <p data-i18n="historyHelp">Reports submitted on this device. Tap one to open it and continue editing.</p>
     <input type="search" id="histSearch" autocomplete="off" placeholder="Search ref no or customer..." data-i18n-ph="historySearch">
     <div class="hist-list" id="histList" role="list"></div>
   </div>
 </div>
 
-<!-- After Download PDF: offer to email the customer a copy -->
+<!-- After Submit: offer to email a copy -->
 <div class="modal" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="emailTitle">
   <div class="modal-card email-card">
-    <h2 id="emailTitle" data-i18n="emailTitle">Email a copy to the customer?</h2>
-    <p data-i18n="emailText">The PDF has been downloaded and saved. To send the customer a copy, enter their email address.</p>
+    <h2 id="emailTitle" data-i18n="emailTitle">Would you like a copy by email?</h2>
+    <p data-i18n="emailText">Your report has been submitted and the PDF downloaded. If you want a copy by email, enter your email address.</p>
     <form id="emailForm" novalidate>
-      <label for="customerEmail" class="email-lbl" data-i18n="emailLabel">Customer's email address</label>
+      <label for="customerEmail" class="email-lbl" data-i18n="emailLabel">Email address</label>
       <input type="email" id="customerEmail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"
              maxlength="254" placeholder="e.g. name@gmail.com" data-i18n-ph="emailPh">
       <div class="email-msg" id="emailMsg" role="alert"></div>
@@ -612,7 +629,7 @@
   let reportUid = "";
   let translatedFor = {}; // field id -> { lang, value } already translated, so it is not sent again
   let customerEmail = "";  // last address this report was emailed to (pre-fills the email popup)
-  let savedSnapshot = "";  // fingerprint of the form when it was last saved to records (Download PDF)
+  let savedSnapshot = "";  // fingerprint of the form when it was last saved to records (Submit)
   let markSavedOnLoad = false; // set when a report was just reopened from History
   function newUid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
@@ -654,7 +671,7 @@
   }
   let blankSnapshot = ""; // the fingerprint of an empty form (set at start-up)
   const formIsBlank = () => formSnapshot() === blankSnapshot;
-  // True when the form has something on it that has not been saved by Download PDF.
+  // True when the form has something on it that has not been saved by Submit.
   const hasUnsavedChanges = () => !formIsBlank() && formSnapshot() !== savedSnapshot;
 
   /* ---------- Section tabs: Problem description & resolution | Service performed ---------- */
@@ -935,7 +952,7 @@
   }
   window.MQ_renderPdf = renderPdf; // used for testing
 
-  $("btnPdf").addEventListener("click", async () => {
+  $("btnSubmit").addEventListener("click", async () => {
     const missing = missingFields();
     if (missing.length) {
       const list = missing.map(([n]) => "• " + n).join("\n");
@@ -945,7 +962,7 @@
         return;
       }
     }
-    const btn = $("btnPdf");
+    const btn = $("btnSubmit");
     btn.disabled = true;
     let pdf, fileName;
     try {
@@ -964,7 +981,7 @@
       return;
     } finally {
       btn.disabled = false;
-      btn.textContent = t("btnPdf");
+      btn.textContent = t("btnSubmit");
     }
     // Store the report (all fields + the same PDF) so it can be viewed later on the records page.
     setStatus(t("saving"), "busy");
@@ -993,7 +1010,7 @@
   function closeEmailModal() {
     if (emailBusy) return;
     emailModal.classList.remove("open");
-    $("btnPdf").focus();
+    $("btnSubmit").focus();
   }
   $("emailSkip").addEventListener("click", closeEmailModal);
   emailModal.addEventListener("click", (e) => { if (e.target === emailModal) closeEmailModal(); });
@@ -1397,7 +1414,7 @@
   }
 
   /* ---------- History: this device's saved reports ---------- */
-  // Lists the reports saved (Download PDF) from this browser. Opening one loads it back into
+  // Lists the reports saved (Submit) from this browser. Opening one loads it back into
   // the form with the same report id, so downloading it again updates that record.
   const histModal = $("histModal"), histList = $("histList"), histSearch = $("histSearch");
   let histReports = null, histError = "", histLoading = false, histOpening = false;
@@ -1423,7 +1440,7 @@
     const list = q ? all.filter((r) => [r.ref_no, r.customer, r.date_attend, r.customer_email].some((v) => String(v || "").toLowerCase().includes(q))) : all;
     const dirty = hasUnsavedChanges();
     let html = "";
-    // The form that is open now but was never downloaded is not in the database: show it first.
+    // The form that is open now but was never submitted is not in the database: show it first.
     if (!q && !all.some((r) => r.report_uid === reportUid) && !formIsBlank()) {
       const ref = refInput.value ? REF_PREFIX + refInput.value : t("historyNoRef");
       html += `<button type="button" class="hist-item current" disabled role="listitem">

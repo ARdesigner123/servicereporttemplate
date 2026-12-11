@@ -122,7 +122,7 @@ export default async function handler(req, res) {
     );
     if (!rows.length) {
       const found = await query(`SELECT email_count, (pdf_base64 IS NOT NULL) AS has_pdf FROM service_reports WHERE report_uid = $1`, [uid]);
-      if (!found.length || !found[0].has_pdf) throw new SendError(404, "This report has not been saved yet. Download the PDF again, then send it.");
+      if (!found.length || !found[0].has_pdf) throw new SendError(404, "This report has not been saved yet. Press Submit again, then send it.");
       throw new SendError(429, `This report has already been emailed ${MAX_SENDS} times.`);
     }
     claimed = true;

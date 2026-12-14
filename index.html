@@ -216,6 +216,11 @@
     .hist-card { max-width: none; max-height: 92vh; border-radius: 14px 14px 0 0; padding: 16px 14px calc(16px + env(safe-area-inset-bottom)); }
     .email-card { max-width: none; border-radius: 14px 14px 0 0; padding: 18px 16px calc(18px + env(safe-area-inset-bottom)); }
     .email-card .modal-actions button { flex: 1 1 0; padding: 13px 10px; }
+    .email-card { max-height: 94vh; overflow-y: auto; }
+    .share-row button { flex: 1 1 0; padding: 12px 10px; }
+    .view-bar { margin: 0; border-radius: 0; border-width: 0 0 1px; }
+    .view-actions { width: 100%; }
+    .view-actions button, .view-actions a { flex: 1 1 auto; text-align: center; }
   }
 
   /* Submit button under the form */
@@ -227,6 +232,44 @@
   .submit-bar button:hover { background: #185a94; }
   .submit-bar button:focus-visible { outline: 3px solid rgba(31,111,181,.4); outline-offset: 2px; }
   .submit-bar button:disabled { opacity: .6; cursor: wait; }
+
+  /* Share link in the pop-up after Submit */
+  .share-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .share-row input {
+    flex: 1 1 220px; min-width: 0; font: 15px var(--font); padding: 10px 12px; border: 1px solid #b9c2cc;
+    border-radius: 6px; background: #f6f8fa; color: var(--ink); outline: none;
+  }
+  .share-row input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(31,111,181,.18); }
+  .share-row button { white-space: nowrap; }
+  .modal button.copied { background: #1e7a3c; border-color: #1e7a3c; color: #fff; }
+  .email-sep { border-top: 1px solid #e1e6eb; margin: 6px 0 2px; }
+  .email-card h3 { margin: 0; font-size: 15px; }
+
+  /* Someone else's report opened from a share link or History: read-only */
+  .view-bar {
+    max-width: 794px; margin: 16px auto 0; padding: 12px 14px; border: 1px solid #b6d0ea; border-radius: 8px;
+    background: #eef5fc; display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px;
+  }
+  .view-bar[hidden] { display: none; }
+  .view-info { flex: 1 1 260px; display: flex; flex-direction: column; gap: 2px; font-size: 13.5px; color: #3d4954; }
+  .view-info strong { font-size: 15.5px; color: var(--ink); }
+  .view-bar.err { background: #fff1f0; border-color: #f2b8b5; }
+  .view-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .view-actions button, .view-actions a {
+    font: 600 14px var(--font); padding: 9px 14px; border-radius: 6px; border: 1px solid #b9c2cc;
+    background: #fff; color: var(--ink); cursor: pointer; text-decoration: none; white-space: nowrap;
+  }
+  .view-actions .primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .view-actions .copied { background: #1e7a3c; border-color: #1e7a3c; color: #fff; }
+  .view-actions [hidden] { display: none; }
+  body.view-mode .submit-bar, body.view-mode .mic, body.view-mode .sig-clear, body.view-mode .tap,
+  body.view-mode .ref-cal, body.view-mode #btnNew { display: none !important; }
+  body.view-mode .sec-tab:not(.active) { display: none; }
+  body.view-mode #sheet ::placeholder { color: transparent; }
+  body.view-mode select.empty { color: transparent; }
+  body.view-mode #sheet select { appearance: none; -webkit-appearance: none; background-image: none; }
+  body.view-mode.loading #sheet { opacity: .35; }
+  .hist-tag.mine { background: #e3eefa; color: #0f4a80; }
 
   /* Missing required field highlight */
   .missing { background: #fff1f0 !important; box-shadow: inset 0 0 0 2px #e5484d; }
@@ -290,7 +333,7 @@
   @page { size: A4; margin: 8mm 11mm; }
   @media print {
     html, body { background: #fff; }
-    .toolbar, .modal, .sig-clear, .tap, .no-print, .ref-cal, .mic, .mic-menu { display: none !important; }
+    .toolbar, .modal, .view-bar, .sig-clear, .tap, .no-print, .ref-cal, .mic, .mic-menu { display: none !important; }
     .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; }
     .field:focus, .field:hover { background: transparent; }
     select { appearance: none; -webkit-appearance: none; }
@@ -336,6 +379,16 @@
     <span data-i18n="btnHistory">History</span>
   </button>
   <div class="status" id="status" role="status" aria-live="polite"></div>
+</div>
+
+<!-- Shown instead of editing when a shared report is opened (/?r=CODE) -->
+<div class="view-bar no-print" id="viewBar" hidden>
+  <div class="view-info"><strong id="viewTitle"></strong><span id="viewSub"></span></div>
+  <div class="view-actions">
+    <button type="button" id="viewCopy" data-i18n="shareCopy" hidden>Copy link</button>
+    <a id="viewPdf" target="_blank" rel="noopener" data-i18n="viewPdf" hidden>View PDF</a>
+    <a id="viewNew" class="primary" href="./" data-i18n="viewNew">Fill in a new report</a>
+  </div>
 </div>
 
 <div class="sheet" id="sheet">
@@ -518,31 +571,39 @@
   </div>
 </div>
 
-<!-- History: this device's saved reports; open one to continue editing -->
+<!-- History: everyone's submitted reports (scroll for more). Your own can be edited; others open read-only. -->
 <div class="modal" id="histModal" role="dialog" aria-modal="true" aria-labelledby="histTitle">
   <div class="modal-card hist-card">
     <div class="hist-head">
-      <h2 id="histTitle" data-i18n="historyTitle">My reports</h2>
+      <h2 id="histTitle" data-i18n="historyTitle">History</h2>
       <button type="button" class="hist-x" id="histClose" aria-label="Close">&times;</button>
     </div>
-    <p data-i18n="historyHelp">Reports submitted on this device. Tap one to open it and continue editing.</p>
-    <input type="search" id="histSearch" autocomplete="off" placeholder="Search ref no or customer..." data-i18n-ph="historySearch">
+    <p data-i18n="historyHelp">Reports submitted by everyone, newest first. Scroll down to see more.</p>
+    <input type="search" id="histSearch" autocomplete="off" placeholder="Search ref no, customer or name..." data-i18n-ph="historySearch">
     <div class="hist-list" id="histList" role="list"></div>
   </div>
 </div>
 
-<!-- After Submit: offer to email a copy -->
-<div class="modal" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="emailTitle">
+<!-- After Submit: the share link, then an optional copy by email -->
+<div class="modal" id="emailModal" role="dialog" aria-modal="true" aria-labelledby="submitTitle">
   <div class="modal-card email-card">
-    <h2 id="emailTitle" data-i18n="emailTitle">Would you like a copy by email?</h2>
-    <p data-i18n="emailText">Your report has been submitted and the PDF downloaded. If you want a copy by email, enter your email address.</p>
+    <h2 id="submitTitle" data-i18n="submitTitle">Report submitted</h2>
+    <p data-i18n="shareText">Share this link. Anyone who opens it can see the filled-in report.</p>
+    <div class="share-row">
+      <input type="text" id="shareLink" readonly aria-label="Share link" data-i18n-aria="shareLinkLabel">
+      <button type="button" class="primary" id="shareCopy" data-i18n="shareCopy">Copy link</button>
+      <button type="button" id="shareNative" data-i18n="shareNative" hidden>Share...</button>
+    </div>
+    <div class="email-sep"></div>
+    <h3 id="emailTitle" data-i18n="emailTitle">Would you like a copy by email?</h3>
+    <p data-i18n="emailText">Enter your email address and the PDF will be sent to you.</p>
     <form id="emailForm" novalidate>
       <label for="customerEmail" class="email-lbl" data-i18n="emailLabel">Email address</label>
       <input type="email" id="customerEmail" inputmode="email" autocomplete="off" autocapitalize="off" spellcheck="false"
              maxlength="254" placeholder="e.g. name@gmail.com" data-i18n-ph="emailPh">
       <div class="email-msg" id="emailMsg" role="alert"></div>
       <div class="modal-actions">
-        <button type="button" id="emailSkip" data-i18n="emailSkip">No thanks</button>
+        <button type="button" id="emailSkip" data-i18n="emailSkip">Close</button>
         <button type="submit" class="primary" id="emailSend" data-i18n="emailSend">Send</button>
       </div>
     </form>
@@ -631,12 +692,18 @@
   let customerEmail = "";  // last address this report was emailed to (pre-fills the email popup)
   let savedSnapshot = "";  // fingerprint of the form when it was last saved to records (Submit)
   let markSavedOnLoad = false; // set when a report was just reopened from History
+  let shareId = "";           // the code in this report's share link, once it has been submitted
+  // Opened from a share link (/?r=CODE): show that report read-only and leave this device's own draft alone.
+  const SHARE_CODE = (() => { try { return new URLSearchParams(location.search).get("r") || ""; } catch (e) { return ""; } })();
+  const viewMode = /^[A-Za-z0-9_-]{10,40}$/.test(SHARE_CODE);
+  const shareUrl = (code) => location.origin + location.pathname + "?r=" + encodeURIComponent(code);
   function newUid() {
     if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
     return "r-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 12);
   }
   function save() {
-    const data = { signatures, __uid: reportUid, __translated: translatedFor, __customerEmail: customerEmail, __savedSnapshot: savedSnapshot };
+    if (viewMode) return; // a shared report is only being looked at
+    const data = { signatures, __uid: reportUid, __shareId: shareId, __translated: translatedFor, __customerEmail: customerEmail, __savedSnapshot: savedSnapshot };
     saveables().forEach((el) => { data[el.id] = el.type === "checkbox" ? el.checked : el.value; });
     try { localStorage.setItem(STORE_KEY, JSON.stringify(data)); } catch (e) {}
   }
@@ -654,6 +721,7 @@
     if (data.signatures) Object.assign(signatures, data.signatures);
     if (typeof data.__uid === "string") reportUid = data.__uid;
     if (typeof data.__customerEmail === "string") customerEmail = data.__customerEmail;
+    if (typeof data.__shareId === "string") shareId = data.__shareId;
     if (typeof data.__savedSnapshot === "string") savedSnapshot = data.__savedSnapshot;
     if (data.__markSaved) markSavedOnLoad = true;
     if (data.__translated && typeof data.__translated === "object") translatedFor = data.__translated;
@@ -987,7 +1055,8 @@
     setStatus(t("saving"), "busy");
     try {
       const snapshotAtSave = formSnapshot();
-      await saveToRecords(pdf, fileName);
+      const result = await saveToRecords(pdf, fileName);
+      if (result && typeof result.shareId === "string") shareId = result.shareId;
       savedSnapshot = snapshotAtSave; save();
       setStatus(t("saved"), "ok", 6000);
       openEmailModal();
@@ -1001,12 +1070,37 @@
   const EMAIL_RE = /^[A-Za-z0-9._%+-]{1,64}@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,24}$/;
   let emailBusy = false;
   function openEmailModal() {
+    $("shareLink").value = shareId ? shareUrl(shareId) : "";
+    $("shareLink").parentElement.hidden = !shareId;
+    $("shareCopy").textContent = t("shareCopy"); $("shareCopy").classList.remove("copied");
+    $("shareNative").hidden = !(shareId && navigator.share);
     emailInput.value = customerEmail;
     emailMsg.textContent = ""; emailMsg.className = "email-msg";
     emailInput.classList.remove("missing");
     emailModal.classList.add("open");
-    setTimeout(() => emailInput.focus(), 50);
+    setTimeout(() => (shareId ? $("shareCopy") : emailInput).focus(), 50);
   }
+  // Copies text to the clipboard; the button says "Copied!" for a moment.
+  async function copyText(text, btn) {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
+      const ta = document.createElement("textarea");
+      ta.value = text; ta.setAttribute("readonly", ""); ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta); ta.select();
+      try { ok = document.execCommand("copy"); } catch (e2) {}
+      ta.remove();
+    }
+    if (!ok) { setStatus(t("shareCopyFailed"), "err", 6000); return; }
+    btn.textContent = t("shareCopied"); btn.classList.add("copied");
+    clearTimeout(btn._t);
+    btn._t = setTimeout(() => { btn.textContent = t("shareCopy"); btn.classList.remove("copied"); }, 2500);
+  }
+  function shareTitle() { return t("shareTitle", { ref: (refInput.value ? REF_PREFIX + refInput.value : "") || t("historyNoRef") }); }
+  $("shareCopy").addEventListener("click", () => { $("shareLink").select(); copyText($("shareLink").value, $("shareCopy")); });
+  $("shareLink").addEventListener("focus", () => $("shareLink").select());
+  $("shareNative").addEventListener("click", () => {
+    navigator.share({ title: shareTitle(), text: shareTitle(), url: $("shareLink").value }).catch(() => {});
+  });
   function closeEmailModal() {
     if (emailBusy) return;
     emailModal.classList.remove("open");
@@ -1215,6 +1309,9 @@
     langSel.value = lang;
     document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
     document.querySelectorAll("[data-i18n-ph]").forEach((el) => { el.placeholder = t(el.dataset.i18nPh); });
+    document.querySelectorAll("[data-i18n-aria]").forEach((el) => { el.setAttribute("aria-label", t(el.dataset.i18nAria)); });
+    renderViewBar();
+    if (histModal.classList.contains("open")) renderHistory();
     sel.options[0].text = t("selectCustomer");
     sel.options[sel.options.length - 1].text = t("otherCustomer");
     langSel.parentElement.title = t("language");
@@ -1413,11 +1510,13 @@
     } catch (e) { /* offline: keep it hidden */ }
   }
 
-  /* ---------- History: this device's saved reports ---------- */
-  // Lists the reports saved (Submit) from this browser. Opening one loads it back into
-  // the form with the same report id, so downloading it again updates that record.
+  /* ---------- History: everyone's submitted reports ---------- */
+  // Newest first, loaded 30 at a time as the list is scrolled. Reports submitted from this
+  // browser open for editing (same report id, so Submit updates that record); anyone else's
+  // open read-only through their share link.
   const histModal = $("histModal"), histList = $("histList"), histSearch = $("histSearch");
-  let histReports = null, histError = "", histLoading = false, histOpening = false;
+  let histReports = [], histMore = false, histError = "", histLoading = false, histOpening = false;
+  let histQuery = "", histReq = 0, histSearchTimer = 0;
   const histApi = (path) => fetch(path, { headers: { "x-visitor-id": getVisitorId() || "" }, cache: "no-store" })
     .then(async (r) => {
       const body = await r.json().catch(() => ({}));
@@ -1433,15 +1532,11 @@
 
   function renderHistory() {
     $("histClose").setAttribute("aria-label", t("historyClose"));
-    if (histLoading && !histReports) { histList.innerHTML = `<div class="hist-note">${escHtml(t("historyLoading"))}</div>`; return; }
-    if (histError) { histList.innerHTML = `<div class="hist-note err">${escHtml(t("historyError", { error: histError }))}</div>`; return; }
-    const all = histReports || [];
-    const q = histSearch.value.trim().toLowerCase();
-    const list = q ? all.filter((r) => [r.ref_no, r.customer, r.date_attend, r.customer_email].some((v) => String(v || "").toLowerCase().includes(q))) : all;
-    const dirty = hasUnsavedChanges();
+    const keep = histList.scrollTop;
+    const dirty = !viewMode && hasUnsavedChanges();
     let html = "";
-    // The form that is open now but was never submitted is not in the database: show it first.
-    if (!q && !all.some((r) => r.report_uid === reportUid) && !formIsBlank()) {
+    // The form open on this device that was never submitted is not in the database: show it first.
+    if (!histQuery && !viewMode && !savedSnapshot && !formIsBlank()) {
       const ref = refInput.value ? REF_PREFIX + refInput.value : t("historyNoRef");
       html += `<button type="button" class="hist-item current" disabled role="listitem">
         <span class="hist-ref">${escHtml(ref)}</span><span class="hist-go"></span>
@@ -1449,42 +1544,64 @@
         <span class="hist-tags"><span class="hist-tag cur">${escHtml(t("historyCurrent"))}</span><span class="hist-tag warn">${escHtml(t("historyCurrentForm"))}</span></span>
       </button>`;
     }
-    html += list.map((r) => {
-      const isCurrent = r.report_uid === reportUid;
+    html += histReports.map((r) => {
+      const isCurrent = viewMode ? r.share_id === SHARE_CODE : !!(r.mine && r.report_uid && r.report_uid === reportUid);
       const tags = [
         `<span class="hist-tag">${escHtml(t(r.section_mode === "service" ? "tagService" : "tagProblem"))}</span>`,
-        r.customer_email ? `<span class="hist-tag ok" title="${escHtml(r.customer_email)}">${escHtml(t("historyEmailed"))}</span>` : "",
+        r.mine ? `<span class="hist-tag mine">${escHtml(t("historyMine"))}</span>` : "",
+        r.emailed ? `<span class="hist-tag ok">${escHtml(t("historyEmailed"))}</span>` : "",
         isCurrent ? `<span class="hist-tag cur">${escHtml(t("historyCurrent"))}</span>` : "",
         isCurrent && dirty ? `<span class="hist-tag warn">${escHtml(t("historyUnsaved"))}</span>` : "",
       ].join("");
-      const meta = [r.customer, r.date_attend ? t("historyAttended", { date: r.date_attend }) : "", t("historyLastSaved", { time: fmtWhen(r.updated_at) })]
+      const meta = [r.customer, r.date_attend ? t("historyAttended", { date: r.date_attend }) : "",
+        r.serviced_by ? t("historyBy", { name: r.serviced_by }) : "", t("historyLastSaved", { time: fmtWhen(r.updated_at) })]
         .filter(Boolean).map(escHtml).join(" &middot; ");
-      return `<button type="button" class="hist-item${isCurrent ? " current" : ""}" data-uid="${escHtml(r.report_uid)}" role="listitem">
+      const edit = r.mine && r.report_uid;
+      return `<button type="button" class="hist-item${isCurrent ? " current" : ""}" role="listitem"
+          data-share="${escHtml(r.share_id || "")}"${edit ? ` data-uid="${escHtml(r.report_uid)}"` : ""}>
         <span class="hist-ref">${escHtml(r.ref_no || t("historyNoRef"))}</span>
-        <span class="hist-go">${isCurrent ? "" : escHtml(t("historyOpen")) + " &rsaquo;"}</span>
+        <span class="hist-go">${isCurrent ? "" : escHtml(t(edit ? "historyOpen" : "historyView")) + " &rsaquo;"}</span>
         <span class="hist-meta">${meta}</span>
         <span class="hist-tags">${tags}</span>
       </button>`;
     }).join("");
-    if (!list.length) html += `<div class="hist-note">${escHtml(t(all.length ? "historyNoMatch" : "historyEmpty"))}</div>`;
+    if (histError) html += `<div class="hist-note err">${escHtml(t("historyError", { error: histError }))}</div>`;
+    else if (histLoading) html += `<div class="hist-note">${escHtml(t(histReports.length ? "historyMore" : "historyLoading"))}</div>`;
+    else if (!histReports.length) html += `<div class="hist-note">${escHtml(t(histQuery ? "historyNoMatch" : "historyEmpty"))}</div>`;
     histList.innerHTML = html;
+    histList.scrollTop = keep;
   }
 
-  async function openHistory() {
-    histSearch.value = "";
-    histError = "";
-    histModal.classList.add("open");
-    histLoading = true;
+  // Loads the first page (reset) or the next one, for the current search.
+  async function loadHistoryPage(reset) {
+    if (histLoading && !reset) return;
+    const req = ++histReq;
+    if (reset) { histReports = []; histMore = false; histList.scrollTop = 0; }
+    histError = ""; histLoading = true;
     renderHistory();
-    setTimeout(() => histSearch.focus(), 50);
     try {
-      histReports = (await histApi("/api/reports?mine=1")).reports || [];
+      const body = await histApi(`/api/reports?all=1&offset=${histReports.length}&q=${encodeURIComponent(histQuery)}`);
+      if (req !== histReq) return;
+      const seen = new Set(histReports.map((r) => r.share_id));
+      histReports = histReports.concat((body.reports || []).filter((r) => !seen.has(r.share_id)));
+      histMore = !!body.more;
     } catch (err) {
-      histError = err.message;
+      if (req === histReq) histError = err.message;
     } finally {
-      histLoading = false;
-      renderHistory();
+      if (req === histReq) { histLoading = false; renderHistory(); loadMoreIfNeeded(); }
     }
+  }
+  // Fetches the next page when the list is scrolled near its end (or is not long enough to scroll).
+  function loadMoreIfNeeded() {
+    if (!histMore || histLoading || histError || !histModal.classList.contains("open")) return;
+    if (histList.scrollHeight - histList.scrollTop - histList.clientHeight < 240) loadHistoryPage(false);
+  }
+
+  function openHistory() {
+    histSearch.value = ""; histQuery = "";
+    histModal.classList.add("open");
+    setTimeout(() => histSearch.focus(), 50);
+    loadHistoryPage(true);
   }
   function closeHistory() {
     if (histOpening) return;
@@ -1494,8 +1611,13 @@
 
   async function openFromHistory(uid) {
     if (histOpening) return;
-    if (uid === reportUid) { closeHistory(); return; } // already open
-    if (hasUnsavedChanges() && !confirm(t("historyConfirm"))) return;
+    if (!viewMode && uid === reportUid) { closeHistory(); return; } // already open
+    if (viewMode) {
+      // The form on screen is someone else's report; ask only if this device has its own unsubmitted work.
+      let draft = null;
+      try { draft = JSON.parse(localStorage.getItem(STORE_KEY) || "null"); } catch (e) {}
+      if (draft && draft.__uid !== uid && !draft.__savedSnapshot && !confirm(t("historyConfirm"))) return;
+    } else if (hasUnsavedChanges() && !confirm(t("historyConfirm"))) return;
     histOpening = true;
     const item = histList.querySelector(`[data-uid="${CSS.escape(uid)}"] .hist-go`);
     if (item) item.textContent = t("historyOpening");
@@ -1508,6 +1630,7 @@
       const draft = { signatures: d.signatures && typeof d.signatures === "object" ? d.signatures : {} };
       saveables().forEach((el) => { if (el.id in d) draft[el.id] = d[el.id]; });
       draft.__uid = r.report_uid;
+      draft.__shareId = r.share_id || "";
       draft.__customerEmail = r.customer_email || "";
       draft.__translated = {};
       TRANSLATABLE.forEach((id) => { if (typeof d[id] === "string" && d[id]) draft.__translated[id] = { lang: reportLang, value: d[id] }; });
@@ -1516,7 +1639,7 @@
       localStorage.setItem(LANG_KEY, reportLang);
       try { sessionStorage.setItem("mquest-opened", r.ref_no || t("historyNoRef")); } catch (e) {}
       window.scrollTo(0, 0);
-      location.reload();
+      location.replace(location.pathname); // also leaves a shared report's address (?r=...)
     } catch (err) {
       histOpening = false;
       histError = err.message;
@@ -1528,15 +1651,79 @@
   $("histClose").addEventListener("click", closeHistory);
   histModal.addEventListener("click", (e) => { if (e.target === histModal) closeHistory(); });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && histModal.classList.contains("open")) closeHistory(); });
-  histSearch.addEventListener("input", renderHistory);
-  histList.addEventListener("click", (e) => {
-    const b = e.target.closest("button.hist-item[data-uid]");
-    if (b) openFromHistory(b.dataset.uid);
+  histSearch.addEventListener("input", () => {
+    clearTimeout(histSearchTimer);
+    histSearchTimer = setTimeout(() => {
+      const q = histSearch.value.trim();
+      if (q !== histQuery) { histQuery = q; loadHistoryPage(true); }
+    }, 300);
   });
+  histList.addEventListener("scroll", loadMoreIfNeeded, { passive: true });
+  window.addEventListener("resize", loadMoreIfNeeded);
+  histList.addEventListener("click", (e) => {
+    const b = e.target.closest("button.hist-item");
+    if (!b || b.disabled) return;
+    if (b.dataset.uid) openFromHistory(b.dataset.uid);
+    else if (b.dataset.share) {
+      if (viewMode && b.dataset.share === SHARE_CODE) { closeHistory(); return; }
+      location.href = shareUrl(b.dataset.share);
+    }
+  });
+
+  /* ---------- Shared report (read-only) ---------- */
+  let viewReport = null;
+  function renderViewBar() {
+    if (!viewMode) return;
+    const bar = $("viewBar");
+    bar.hidden = false;
+    if (viewReport && viewReport.error) {
+      bar.classList.add("err");
+      $("viewTitle").textContent = t("viewError", { error: viewReport.error });
+      $("viewSub").textContent = "";
+      return;
+    }
+    if (!viewReport) { $("viewTitle").textContent = t("viewLoading"); $("viewSub").textContent = ""; return; }
+    $("viewTitle").textContent = t("viewTitle", { ref: viewReport.ref_no || t("historyNoRef") });
+    $("viewSub").textContent = t("viewSub", { time: fmtWhen(viewReport.updated_at) });
+  }
+  async function loadShared() {
+    document.body.classList.add("view-mode", "loading");
+    $("sheet").inert = true;
+    renderViewBar();
+    try {
+      let r;
+      try { r = await fetch("/api/reports?share=" + encodeURIComponent(SHARE_CODE), { cache: "no-store" }); }
+      catch (e) { throw new Error("No connection to the server."); }
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok || !body.report) throw new Error(body.error || "Server error " + r.status + ".");
+      viewReport = body.report;
+      const d = viewReport.data || {};
+      saveables().forEach((el) => {
+        if (el.type === "checkbox" || el.type === "radio") el.checked = !!d[el.id];
+        else if (el.id in d) el.value = d[el.id] == null ? "" : d[el.id];
+      });
+      const sigs = d.signatures && typeof d.signatures === "object" ? d.signatures : {};
+      Object.keys(signatures).forEach((k) => { signatures[k] = typeof sigs[k] === "string" ? sigs[k] : ""; });
+      setSection($("sectionMode").value);
+      onCustomerChange(false);
+      $("dateAttend")._sync(); $("dateResolution")._sync();
+      Object.keys(signatures).forEach(renderSig);
+      requestAnimationFrame(() => document.querySelectorAll("textarea").forEach(autoGrow));
+      $("viewCopy").hidden = false;
+      if (viewReport.has_pdf) { $("viewPdf").hidden = false; $("viewPdf").href = "/api/reports?share=" + encodeURIComponent(SHARE_CODE) + "&pdf=view"; }
+      document.title = (viewReport.ref_no || t("historyNoRef")) + " - " + document.title;
+    } catch (err) {
+      viewReport = { error: err.message };
+    } finally {
+      document.body.classList.remove("loading");
+      renderViewBar();
+    }
+  }
+  $("viewCopy").addEventListener("click", () => copyText(shareUrl(SHARE_CODE), $("viewCopy")));
 
   /* ---------- Init ---------- */
   blankSnapshot = formSnapshot();
-  load();
+  if (!viewMode) load();
   if (!reportUid) reportUid = newUid();
   setSection($("sectionMode").value);
   applyLanguage();
@@ -1547,7 +1734,8 @@
   Object.keys(signatures).forEach(renderSig);
   requestAnimationFrame(() => document.querySelectorAll("textarea").forEach(autoGrow));
   if (markSavedOnLoad) { savedSnapshot = formSnapshot(); markSavedOnLoad = false; save(); }
-  if (getVisitorId()) $("btnHistory").hidden = false;
+  $("btnHistory").hidden = false; // everyone can see the History list
+  if (viewMode) loadShared();
   try {
     const opened = sessionStorage.getItem("mquest-opened");
     if (opened) { sessionStorage.removeItem("mquest-opened"); setStatus(t("historyOpened", { ref: opened }), "ok", 9000); }

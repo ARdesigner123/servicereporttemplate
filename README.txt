@@ -24,15 +24,18 @@ WHAT IT DOES
     add to the count. The same person on another device or browser, or after clearing
     the browser's data, counts as a new visitor. Stored in the same Neon database
     (table site_visitors); no names or IP addresses are kept.
-  - History button (next to the visitor count): lists the reports saved from this
-    device (each time Submit is pressed), newest first, searchable by ref no or
-    customer. Tap one to open it in the form and continue editing; press Submit
-    again to save the changes (the same record is updated, not copied). If the form
-    that is open has changes not submitted yet, the site asks before replacing it.
-    Each device only sees its own reports; the owner sees everyone's on /admin.
-  - After "Submit", a pop-up asks whether a copy by email is wanted: type the
-    email address and press Send (or "No thanks"). The PDF stored in the database is
+  - After "Submit", a pop-up shows the report's share link (Copy link, or Share on
+    phones). Anyone who opens the link sees the filled-in report read-only, with
+    "View PDF". The pop-up also asks whether a copy by email is wanted: type the
+    email address and press Send (or "Close"). The PDF stored in the database is
     attached. Each report can be emailed at most 5 times.
+  - History button (next to the visitor count): everyone who opens the website sees
+    ALL submitted reports, newest first, 30 at a time (scroll down to load more),
+    searchable by ref no, customer or serviced-by name. Reports submitted from this
+    device are marked "Yours" and open to continue editing; press Submit again to
+    save the changes (the same record is updated). Anyone else's open read-only.
+    Note: this means anyone with the website address can read every report,
+    including customer names, addresses, contact numbers and signatures.
   - Records page (/admin): password-protected list of saved reports showing customer,
     user, contact no and the email the PDF was sent to. Search by any of these, open a
     report to see every field and signature, "View PDF" (opens the form full-size),

@@ -17,6 +17,11 @@ WHAT IT DOES
     form's language if different. Uses the browser's own speech recognition (free):
     Chrome, Edge and Safari on computers and phones; not Firefox. The site must be
     opened over https (Vercel is) and the browser will ask to allow the microphone.
+  - Template picker above the form: "Service Report (default)" or "Gantry Maintenance"
+    (SJ gantry checklist: 16 checks with Pass / Fail and remarks, and two finger/mouse
+    signatures, Inspected by and Witness by). Each template keeps its own draft.
+    Submit, PDF, share link, email, History and /admin work the same for both.
+    The checklist rows are in gantry.js; their wording is in i18n.js.
   - "Submit" (below the form) saves the PDF on the device AND stores the report (all fields,
     signatures and the same PDF) in the database.
   - User icon next to "New Report": the number of unique visitors. Each browser gets
@@ -47,6 +52,7 @@ FILES
   admin.html      the records page           customers.js customer list
   api/translate.js  translation (MyMemory)   api/reports.js  save / list records
   lib/db.js       database (Neon) connection        logo.jpeg, vercel.json, package.json
+  gantry.js       gantry checklist rows      sj-logo.png  logo on the gantry form
   dev-server.mjs  local testing only (not deployed)
 
 ONE-TIME SETUP (free Neon database + Vercel)

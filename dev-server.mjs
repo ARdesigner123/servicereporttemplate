@@ -44,7 +44,7 @@ const TYPES = {
   ".css": "text/css; charset=utf-8", ".json": "application/json", ".jpeg": "image/jpeg",
   ".jpg": "image/jpeg", ".png": "image/png", ".svg": "image/svg+xml", ".ico": "image/x-icon",
 };
-const PUBLIC = new Set(["index.html", "admin.html", "customers.js", "i18n.js", "logo.jpeg"]);
+const PUBLIC = new Set(["index.html", "admin.html", "customers.js", "i18n.js", "gantry.js", "logo.jpeg", "sj-logo.png"]);
 
 function vercelRes(res) {
   res.status = (code) => { res.statusCode = code; return res; };

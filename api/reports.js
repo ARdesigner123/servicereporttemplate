@@ -122,7 +122,7 @@ async function readAll(req, res) {
   }
   const rows = await query(
     `SELECT share_id, ref_no, customer, date_attend, serviced_by, created_at, updated_at,
-            data->>'sectionMode' AS section_mode,
+            data->>'sectionMode' AS section_mode, data->>'template' AS template,
             (owner_id IS NOT NULL AND owner_id = $1) AS mine,
             CASE WHEN owner_id = $1 THEN report_uid END AS report_uid,
             (owner_id = $1 AND customer_email IS NOT NULL) AS emailed
@@ -191,7 +191,8 @@ async function readReports(req, res) {
   const rows = await query(
     `SELECT id, created_at, updated_at, download_count, ref_no, customer, date_attend,
             serviced_by, accepted_by, job_type, language, user_name, contact_no, address,
-            customer_email, email_count, emailed_at, (pdf_base64 IS NOT NULL) AS has_pdf
+            customer_email, email_count, emailed_at, (pdf_base64 IS NOT NULL) AS has_pdf,
+            data->>'template' AS template
        FROM service_reports ORDER BY created_at DESC LIMIT 1000`
   );
   return res.status(200).json({ reports: rows });

@@ -88,7 +88,7 @@
     <div class="card table-wrap" style="padding:0">
       <table>
         <thead><tr>
-          <th>Saved</th><th>Ref No</th><th>Customer</th><th>User</th><th>Contact no</th><th>Date attend</th><th>Serviced by</th><th>Job</th><th>Emailed to</th>
+          <th>Saved</th><th>Template</th><th>Ref No</th><th>Customer</th><th>User</th><th>Contact no</th><th>Date attend</th><th>Serviced by</th><th>Job</th><th>Emailed to</th>
         </tr></thead>
         <tbody id="rows"></tbody>
       </table>
@@ -108,12 +108,28 @@
   </div>
 </div>
 
+<script src="i18n.js"></script>
+<script src="gantry.js"></script>
 <script>
 (function () {
   const $ = (id) => document.getElementById(id);
   const PW_KEY = "mquest-admin-pw";
   const LANGS = { en: "English", zh: "中文", ms: "Malay", ta: "Tamil" };
-  const JOBS = { warranty: "Warranty", chargeable: "Chargeable", testing: "Testing" };
+  const JOBS = { warranty: "Warranty", chargeable: "Chargeable", testing: "Testing", preventive: "Preventive", corrective: "Corrective" };
+  const TEMPLATE_NAMES = { service: "Service Report", gantry: "Gantry Maintenance" };
+  const templateName = (v) => TEMPLATE_NAMES[v] || TEMPLATE_NAMES.service; // older reports have no template saved
+  const EN = (window.MQ_I18N && window.MQ_I18N.en) || {};
+  // The gantry checklist, one line per check: "1. Check for power... : PASS - remark"
+  const gantryRows = (d) => [
+    ["Template", TEMPLATE_NAMES.gantry], ["Report No", d.refFull], ["Venue", d.gVenue], ["Date & time", d.dateAttendShow],
+    ["Gantry / lane no", d.gLane], ["Service type", JOBS[d.jobType] || ""],
+    ...(window.MQ_GANTRY_ITEMS || []).map((it) => [it.sn + ". " + (EN[it.text] || it.text),
+      [({ pass: "PASS", fail: "FAIL" })[d["gR" + it.id]] || "Not answered", d["gN" + it.id]].filter(Boolean).join(" - ")]),
+    ["Remarks", d.gRemarks],
+    ["Inspected by", [d.gInspName, d.gInspCompany].filter(Boolean).join(", ")], ["Inspected on", dmy(d.gInspDate)],
+    ["Witness by", [d.gWitName, d.gWitCompany].filter(Boolean).join(", ")], ["Witnessed on", dmy(d.gWitDate)],
+  ];
+  const dmy = (iso) => String(iso || "").split("-").reverse().join("/");
   let password = "";
   let reports = [];
   let current = null;
@@ -159,7 +175,7 @@
     const q = $("search").value.trim().toLowerCase();
     if (!q) return reports;
     return reports.filter((r) => [r.ref_no, r.customer, r.user_name, r.contact_no, r.address, r.customer_email,
-      r.serviced_by, r.accepted_by, r.date_attend, r.job_type]
+      r.serviced_by, r.accepted_by, r.date_attend, r.job_type, templateName(r.template)]
       .some((v) => String(v || "").toLowerCase().includes(q)));
   }
 
@@ -169,6 +185,7 @@
     $("rows").innerHTML = list.length ? list.map((r) => `
       <tr data-id="${esc(r.id)}" tabindex="0">
         <td>${esc(fmtTime(r.created_at))}</td>
+        <td>${esc(templateName(r.template))}</td>
         <td><strong>${esc(r.ref_no)}</strong></td>
         <td class="wrap">${esc(r.customer)}</td>
         <td>${esc(r.user_name)}</td>
@@ -177,7 +194,7 @@
         <td>${esc(r.serviced_by)}</td>
         <td>${r.job_type ? `<span class="pill">${esc(JOBS[r.job_type] || r.job_type)}</span>` : ""}</td>
         <td>${r.customer_email ? `<span class="pill sent" title="${esc(fmtTime(r.emailed_at))}">${esc(r.customer_email)}</span>` : `<span class="muted">Not sent</span>`}</td>
-      </tr>`).join("") : `<tr><td colspan="9" class="empty">${reports.length ? "No reports match your search." : "No reports yet. They appear here when someone submits the form."}</td></tr>`;
+      </tr>`).join("") : `<tr><td colspan="10" class="empty">${reports.length ? "No reports match your search." : "No reports yet. They appear here when someone submits the form."}</td></tr>`;
   }
 
   async function openDetail(id) {
@@ -189,11 +206,13 @@
       current = (await r.json()).report;
       const d = current.data || {};
       const job = JOBS[d.jobType] || "";
-      const rows = [
+      const gantry = d.template === "gantry";
+      const emailed = ["Customer email", current.customer_email ? current.customer_email + "  (sent " + fmtTime(current.emailed_at) + ")" : "Not emailed"];
+      const rows = gantry ? [...gantryRows(d), emailed] : [
         ["Ref No", d.refFull], ["Customer", d.customerName], ["Address", d.address],
         ["Date attend", d.dateAttendShow], ["Resolution date", d.dateResolutionShow],
         ["User", d.user], ["Contact no", d.contact],
-        ["Customer email", current.customer_email ? current.customer_email + "  (sent " + fmtTime(current.emailed_at) + ")" : "Not emailed"],
+        emailed,
         // Reports use one of two tabs; older reports had "Preventive action" instead of "Recommendation".
         ...(d.sectionMode === "service"
           ? [["Service performed", d.servicePerformed]]
@@ -211,7 +230,7 @@
       $("btnPdf").disabled = $("btnView").disabled = !current.has_pdf;
       $("dBody").innerHTML = `
         <dl>${rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v) || "&mdash;"}</dd>`).join("")}</dl>
-        <div class="sigs">${sig(s.sigMquest, "MQuest signature")}${sig(s.sigCustomer, "Customer signature")}</div>
+        <div class="sigs">${sig(s.sigMquest, "MQuest signature")}${sig(s.sigCustomer, "Customer signature")}${sig(s.sigInspector, "Inspected by")}${sig(s.sigWitness, "Witness by")}</div>
         <div class="meta">First saved ${esc(fmtTime(current.created_at))}. Last submitted ${esc(fmtTime(current.updated_at))}.
           Submitted ${esc(current.download_count)} time(s). Language: ${esc(LANGS[current.language] || current.language)}.</div>`;
     } catch (err) {
@@ -258,12 +277,12 @@
   }
 
   function exportCsv() {
-    const cols = [["created_at", "Saved"], ["ref_no", "Ref No"], ["customer", "Customer"], ["address", "Address"],
+    const cols = [["created_at", "Saved"], ["template", "Template"], ["ref_no", "Ref No"], ["customer", "Customer"], ["address", "Address"],
       ["user_name", "User"], ["contact_no", "Contact no"], ["customer_email", "Customer email"], ["emailed_at", "Emailed at"],
       ["date_attend", "Date attend"], ["serviced_by", "Serviced by"], ["accepted_by", "Accepted by"],
       ["job_type", "Job"], ["language", "Language"], ["download_count", "Times submitted"]];
     const cell = (v) => { const s = String(v == null ? "" : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
-    const lines = [cols.map((c) => c[1]).join(",")].concat(filtered().map((r) => cols.map(([k]) => cell(r[k])).join(",")));
+    const lines = [cols.map((c) => c[1]).join(",")].concat(filtered().map((r) => cols.map(([k]) => cell(k === "template" ? templateName(r[k]) : r[k])).join(",")));
     const a = document.createElement("a");
     a.href = URL.createObjectURL(new Blob(["﻿" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" }));
     a.download = "MQuest service reports.csv";

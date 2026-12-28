@@ -563,9 +563,9 @@
     <div class="ref">
       <span class="ref-lbl" data-i18n="refNo">REF NO:</span>
       <span class="ref-prefix">MQSR-</span>
-      <input type="text" id="refNo" class="field" data-save autocomplete="off" inputmode="numeric" maxlength="10"
-             placeholder="NNDDMMYYYY" title="2-digit number + date, e.g. 0130112026 = no. 01 on 30/11/2026"
-             aria-label="Reference number: 2-digit number then date DDMMYYYY, e.g. 0130112026">
+      <input type="text" id="refNo" class="field" data-save autocomplete="off" inputmode="numeric" maxlength="11"
+             placeholder="DDMMYYYY-NN" title="Date + 2-digit number, e.g. 30112026-01 = no. 01 on 30/11/2026"
+             aria-label="Reference number: date DDMMYYYY then 2-digit number, e.g. 30112026-01">
       <span class="ref-cal" title="Pick a date">&#128197;<input type="date" id="refDatePick" tabindex="-1" aria-label="Pick reference date"></span>
     </div>
   </div>
@@ -1250,50 +1250,63 @@
   });
   window.addEventListener("resize", () => { if (modal.classList.contains("open") && !hasInk) sizeCanvas(); });
 
-  /* ---------- Reference number: fixed "MQSR-" + 2-digit number + DDMMYYYY ---------- */
-  // Example: MQSR-0130112026 = report no. 01 on 30/11/2026. The user types "0130112026".
+  /* ---------- Reference number: fixed "MQSR-" + DDMMYYYY + "-" + 2-digit number ---------- */
+  // Example: MQSR-30112026-01 = report no. 01 on 30/11/2026. The user types "3011202601";
+  // the dash is added for them.
   const REF_PREFIX = "MQSR-";
-  // Digits only, at most 10.
-  function maskRefDate(v) {
-    return String(v || "").replace(/\D/g, "").slice(0, 10);
+  function maskRef(v) {
+    v = String(v || "");
+    const digits = (x) => x.replace(/\D/g, "");
+    const dash = v.indexOf("-");
+    if (dash < 0) {
+      const d = digits(v).slice(0, 10);
+      return d.length > 8 ? d.slice(0, 8) + "-" + d.slice(8) : d;
+    }
+    // With a dash, the date and the number stay apart while either one is being corrected.
+    const date = digits(v.slice(0, dash)).slice(0, 8), num = digits(v.slice(dash + 1)).slice(0, 2);
+    return date + (num || date.length === 8 ? "-" + num : "");
   }
-  function isValidRefDate(v) {
-    const m = /^(\d{2})(\d{2})(\d{2})(\d{4})$/.exec(v || "");
-    if (!m || m[1] === "00") return false;
-    const day = +m[2], mon = +m[3], yr = +m[4];
+  function isValidRef(v) {
+    const m = /^(\d{2})(\d{2})(\d{4})-(\d{2})$/.exec(v || "");
+    if (!m || m[4] === "00") return false;
+    const day = +m[1], mon = +m[2], yr = +m[3];
     const dt = new Date(yr, mon - 1, day);
     return yr >= 2000 && dt.getFullYear() === yr && dt.getMonth() === mon - 1 && dt.getDate() === day;
   }
+  // Refs used to be number first (0130112026). Turns one into 30112026-01; anything else is unchanged.
+  function newStyleRef(v) {
+    const m = /^(\d{2})(\d{8})$/.exec(v || "");
+    return m && isValidRef(m[2] + "-" + m[1]) ? m[2] + "-" + m[1] : v;
+  }
   const refInput = $("refNo"), refPick = $("refDatePick");
   refInput.addEventListener("input", () => {
-    const masked = maskRefDate(refInput.value);
+    const masked = maskRef(refInput.value);
     if (masked !== refInput.value) refInput.value = masked;
   });
   refInput.addEventListener("blur", () => {
     const box = refInput.parentElement;
-    if (refInput.value && !isValidRefDate(refInput.value)) box.classList.add("missing");
+    if (refInput.value && !isValidRef(refInput.value)) box.classList.add("missing");
   });
-  // Paste of a full ref like "MQSR-0130112026" keeps only the digits after "MQSR-".
+  // Paste of a full ref like "MQSR-30112026-01" keeps only the part after "MQSR-".
   refInput.addEventListener("paste", (e) => {
     const t = (e.clipboardData || window.clipboardData).getData("text");
     if (!t) return;
     e.preventDefault();
-    refInput.value = maskRefDate(t.replace(/^\s*MQSR-?/i, ""));
+    refInput.value = maskRef(newStyleRef(t.replace(/\D/g, "").slice(0, 10)));
     refInput.dispatchEvent(new Event("input", { bubbles: true }));
   });
   refPick.addEventListener("click", () => { try { refPick.showPicker(); } catch (e) {} });
   refPick.addEventListener("change", () => {
     if (!refPick.value) return;
-    // The calendar fills the date part and keeps the 2-digit number already typed
-    // (or puts "01", selected so the user can type over it).
-    const typed = refInput.value.replace(/\D/g, "").slice(0, 2);
-    const num = typed.length === 2 ? typed : "01";
-    refInput.value = num + toDMY(refPick.value).replace(/\//g, "");
+    // The calendar fills the date and keeps the 2-digit number already typed;
+    // without one, the cursor waits after the dash for the user to type it.
+    const num = (refInput.value.split("-")[1] || "").slice(0, 2);
+    refInput.value = toDMY(refPick.value).replace(/\//g, "") + "-" + num;
     refInput.dispatchEvent(new Event("input", { bubbles: true }));
     refInput.parentElement.classList.remove("missing");
-    if (typed.length !== 2) { refInput.focus(); refInput.setSelectionRange(0, 2); }
+    if (num.length !== 2) { refInput.focus(); refInput.setSelectionRange(refInput.value.length, refInput.value.length); }
   });
-  // Clicking anywhere in the box (e.g. on "MQSR-") puts the cursor in the date field.
+  // Clicking anywhere in the box (e.g. on "MQSR-") puts the cursor in the field.
   refInput.parentElement.addEventListener("click", (e) => { if (e.target === refInput.parentElement || e.target.classList.contains("ref-prefix") || e.target.classList.contains("ref-lbl")) refInput.focus(); });
 
   /* ---------- Required fields check ---------- */
@@ -1333,7 +1346,7 @@
   }
   function missingFields() {
     const checks = template === "gantry" ? gantryChecks() : [
-      [t("missingRef"), () => isValidRefDate($("refNo").value), $("refNo").parentElement],
+      [t("missingRef"), () => isValidRef($("refNo").value), $("refNo").parentElement],
       [label("customer"), () => customerName(), sel.value === OTHER ? $("customerOther") : sel],
       [label("address"), () => $("address").value.trim(), $("address")],
       [label("dateAttend"), () => $("dateAttend").value, $("dateAttendShow")],
@@ -2183,8 +2196,12 @@
   if (!reportUid) reportUid = newUid();
   setSection($("sectionMode").value);
   applyLanguage();
-  // Old drafts may hold a ref in a different format - clear an old-style "DD-MM-YYYY" ref (it has dashes).
-  if (refInput.value && maskRefDate(refInput.value) !== refInput.value) { refInput.value = ""; save(); }
+  // Drafts and reopened reports may hold a ref in an older format: number first (0130112026) is
+  // turned around, "DD-MM-YYYY" is cleared. A shared report keeps the number it was submitted with.
+  if (refInput.value) {
+    const ref = newStyleRef(refInput.value), kept = maskRef(ref) === ref ? ref : "";
+    if (kept !== refInput.value) { refInput.value = kept; save(); }
+  }
   onCustomerChange(false);
   syncDates(); renderResults();
   Object.keys(signatures).forEach(renderSig);

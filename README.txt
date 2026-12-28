@@ -100,5 +100,5 @@ TEST ON THIS COMPUTER
   or put DATABASE_URL=... in a .env.local file to use the real database.
 
 ADD OR EDIT CUSTOMERS / LABEL WORDING
-  customers.js for customers, i18n.js for the template wording in each language.
+  customers.js for customers (each can have several addresses; the first is the default), i18n.js for the template wording in each language.
   Redeploy after changing.

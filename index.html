@@ -102,6 +102,16 @@
   .r-addr td { height: 74px; }
   .r-user td { height: 50px; }
 
+  /* "3 addresses" button in the address box; the real dropdown lies invisibly on top of it */
+  .addr-pick {
+    position: relative; float: right; display: inline-flex; align-items: center; gap: 5px; margin: 0 0 2px 8px;
+    font: bold 12px var(--font); color: var(--accent); background: #eef5fc; border: 1px solid #b6d0ea; border-radius: 999px; padding: 3px 10px;
+  }
+  .addr-pick[hidden], body.view-mode .addr-pick { display: none; }
+  .addr-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; padding: 0; }
+  .addr-pick:hover { border-color: var(--accent); }
+  .addr-pick:focus-within { box-shadow: 0 0 0 3px rgba(31,111,181,.25); }
+
   /* Date fields */
   .date-wrap { position: relative; }
   .date-wrap .date-show { cursor: pointer; }
@@ -133,7 +143,8 @@
 
   /* Job type */
   .job td { font-size: 14px; padding: 10px 6px; }
-  .job label { display: inline-flex; align-items: center; gap: 8px; margin-left: 38px; cursor: pointer; user-select: none; }
+  .job label { display: inline-flex; vertical-align: middle; align-items: center; gap: 8px; margin-left: 22px; cursor: pointer; user-select: none; }
+  .job td > span { vertical-align: middle; }
   .job input { display: none; }
   .box { width: 14px; height: 14px; border: 1.2px solid #000; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; line-height: 1; }
   .job input:checked + .box::after { content: "\2713"; font-weight: bold; }
@@ -358,7 +369,7 @@
   .sheet.pdf .r-sign td { height: 96px; }
   .sheet.pdf .sigpad img { max-height: 76px; }
   .sheet.pdf .job td { font-size: 14px; }
-  .sheet.pdf .job label { display: inline-flex; margin: 0 0 0 38px; }
+  .sheet.pdf .job label { display: inline-flex; margin: 0 0 0 22px; }
   .sheet.pdf .company { font-size: 12px; width: 52%; }
   .pdf-val { font: 14px var(--font); white-space: pre-wrap; word-wrap: break-word; padding: 3px 0 2px; min-height: 18px; }
   .r-line .pdf-val { padding-top: 6px; }
@@ -396,6 +407,7 @@
     .ref input[type=text] { flex: 1 1 auto; width: auto; }
     :root { --label: 10.5px; }
     input[type=text], input[type=tel], textarea, select { font-size: 16px; } /* stops iOS zoom */
+    .addr-pick { float: none; display: flex; justify-content: center; margin: 0 0 6px; padding: 8px 10px; }
     .job label { margin-left: 10px; display: flex; margin-top: 6px; }
     .canvas-wrap { height: 55vh; }
     .mic { width: 38px; height: 38px; }
@@ -456,7 +468,7 @@
   @page { size: A4; margin: 8mm 11mm; }
   @media print {
     html, body { background: #fff; }
-    .toolbar, .modal, .view-bar, .sig-clear, .tap, .no-print, .ref-cal, .mic, .mic-menu { display: none !important; }
+    .toolbar, .modal, .view-bar, .sig-clear, .tap, .no-print, .addr-pick, .ref-cal, .mic, .mic-menu { display: none !important; }
     .sheet { box-shadow: none; margin: 0; padding: 0; max-width: none; }
     .field:focus, .field:hover { background: transparent; }
     select { appearance: none; -webkit-appearance: none; }
@@ -576,6 +588,11 @@
     </tr>
     <tr class="r-addr">
       <td>
+        <!-- Customers with several addresses get a dropdown here (see customers.js) -->
+        <div class="addr-pick" id="addrPick" hidden>
+          <span id="addrCount"></span><span aria-hidden="true">&#9662;</span>
+          <select id="addrSel" aria-label="Choose an address" data-i18n-aria="addrChoose"></select>
+        </div>
         <span class="lbl" data-i18n="address">ADDRESS:</span>
         <textarea id="address" class="field" rows="2" data-save></textarea>
       </td>
@@ -642,6 +659,7 @@
         <label><input type="checkbox" name="job" value="warranty" id="jobWarranty" data-save><span class="box"></span><span data-i18n="warranty">Covered by Warranty</span></label>
         <label><input type="checkbox" name="job" value="chargeable" id="jobChargeable" data-save><span class="box"></span><span data-i18n="chargeable">Chargeable</span></label>
         <label><input type="checkbox" name="job" value="testing" id="jobTesting" data-save><span class="box"></span><span data-i18n="testing">Testing</span></label>
+        <label><input type="checkbox" name="job" value="installation" id="jobInstallation" data-save><span class="box"></span><span data-i18n="installation">New Installation</span></label>
       </td>
     </tr>
   </table>
@@ -934,19 +952,98 @@
   /* ---------- Customer dropdown ---------- */
   const sel = $("customer");
   sel.add(new Option(t("selectCustomer"), ""));
-  customers.forEach((c, i) => sel.add(new Option(c.name, String(i))));
+  // Sorted A to Z ("The ..." under its next word). The saved value is the customer's name, so the
+  // list can grow or be reordered without changing reports that were already saved.
+  const sortName = (n) => n.replace(/^the /i, "");
+  const customerByName = new Map(customers.map((c) => [c.name, c]));
+  [...customerByName.keys()].sort((a, b) => sortName(a).localeCompare(sortName(b), "en", { numeric: true, sensitivity: "base" }))
+    .forEach((n) => sel.add(new Option(n, n)));
   sel.add(new Option(t("otherCustomer"), OTHER));
+
+  // Reports saved before 28 Dec 2026 hold the customer's position in the list of that time.
+  // Do not edit or reorder these names.
+  const OLD_POSITIONS = [
+    "Advance Pumps Integrator Pte. Ltd",
+    "Ant Fire Pte. Ltd.",
+    "Ardmore Residence",
+    "Associated Enterprises (S) Pte Ltd",
+    "ATK Contract Pte Ltd",
+    "Bluecoin IoT (for Abbott Laboratories (Singapore) Pte Ltd)",
+    "Boulevard Residence",
+    "The Boulevard Residence (MCST)",
+    "Calsius Solutions Pte Ltd",
+    "Camden Medical Centre",
+    "Church of St Mary of the Angels",
+    "Conny Tech Pte Ltd",
+    "Haig Court",
+    "Lasalle College of the Arts Ltd",
+    "LiteQ Pro Pte Ltd",
+    "Mount Elizabeth Hospital (Orchard)",
+    "Mount Elizabeth Novena Hospital",
+    "Nanyang Technological University Library",
+    "National Library Board",
+    "National Library Board (Yishun Public Library)",
+    "O2 Work",
+    "One Voice LLP",
+    "Orchid Country Club",
+    "Parkway Central Store, ALOG Commodity Hub",
+    "Parkway East Hospital",
+    "Parkway Laboratory Services Ltd (AA1 Main Lab)",
+    "Safi Equipment & Services Pte Ltd",
+    "Singapore Island Country Club",
+    "SMM Pte Ltd",
+    "Sony Electronics (Singapore) Pte. Ltd.",
+    "Soverus Pte Ltd",
+    "Sprinkler Engineering Pte Ltd",
+    "Stancel Construction Pte Ltd",
+    "StarHub Ltd",
+    "The Sunshine Condominium",
+    "University of the Arts Singapore Ltd",
+    "Yishun Innova Junior College",
+  ];
+  // Turns a saved customer value into one the dropdown has. A name that is no longer in
+  // customers.js is added for this report only, so it still shows exactly what was submitted.
+  function customerValue(v, savedName) {
+    v = String(v == null ? "" : v);
+    if (/^\d+$/.test(v)) v = savedName || OLD_POSITIONS[Number(v)] || "";
+    if (v && v !== OTHER && ![...sel.options].some((o) => o.value === v)) sel.add(new Option(v, v), sel.options.length - 1);
+    return v;
+  }
+
+  /* Address: the customer's first address is filled in; the dropdown offers the others. */
+  const TYPE_ADDRESS = "__type__";
+  const addressesOf = () => ((customerByName.get(sel.value) || {}).addresses || []);
+  function renderAddresses() {
+    const list = addressesOf(), pick = $("addrSel"), now = $("address").value.trim();
+    $("addrPick").hidden = list.length < 2;
+    $("addrCount").textContent = t("addrCount", { n: list.length });
+    pick.innerHTML = "";
+    list.forEach((a, n) => pick.add(new Option(a + (n === 0 ? " " + t("addrDefault") : ""), String(n))));
+    pick.add(new Option(t("addrType"), TYPE_ADDRESS));
+    const at = list.indexOf(now);
+    pick.value = at >= 0 ? String(at) : TYPE_ADDRESS; // the user changed the text by hand
+    // Nothing saved for this customer: say so instead of leaving an unexplained empty box.
+    $("address").placeholder = sel.value && !list.length ? t("addrNone") : "";
+  }
+  function setAddress(text) {
+    $("address").value = text;
+    autoGrow($("address"));
+    if (text) $("address").classList.remove("missing");
+  }
+  $("addrSel").addEventListener("change", () => {
+    const typed = $("addrSel").value === TYPE_ADDRESS;
+    setAddress(typed ? "" : addressesOf()[Number($("addrSel").value)] || "");
+    save();
+    if (typed) $("address").focus();
+  });
+  $("address").addEventListener("input", () => renderAddresses());
 
   function onCustomerChange(fillAddress) {
     const v = sel.value;
     $("customerOther").style.display = v === OTHER ? "" : "none";
     sel.classList.toggle("empty", v === "" || v === OTHER);
-    if (fillAddress) {
-      const c = customers[Number(v)];
-      $("address").value = (v !== "" && v !== OTHER && c) ? (c.address || "") : "";
-      autoGrow($("address"));
-      if ($("address").value) $("address").classList.remove("missing");
-    }
+    if (fillAddress) setAddress(addressesOf()[0] || "");
+    renderAddresses();
   }
   sel.addEventListener("change", () => { onCustomerChange(true); save(); });
 
@@ -980,6 +1077,8 @@
   /* ---------- Auto-growing text areas ---------- */
   function autoGrow(t) { t.style.height = "auto"; t.style.height = t.scrollHeight + "px"; }
   document.querySelectorAll("textarea").forEach((t) => t.addEventListener("input", () => autoGrow(t)));
+  // Text wraps differently after a phone is rotated or the window is resized (skips hidden boxes).
+  window.addEventListener("resize", () => document.querySelectorAll("textarea").forEach((t) => { if (t.offsetParent) autoGrow(t); }));
 
   /* ---------- Save / load draft ---------- */
   const saveables = (name = template) => sheetEl(name).querySelectorAll("[data-save]");
@@ -1009,6 +1108,7 @@
     if (!data) return;
     // Older drafts had "Preventive Action", which became "Recommendation".
     if (data.preventive && !data.recommendation) data.recommendation = data.preventive;
+    if ("customer" in data) data.customer = customerValue(data.customer);
     saveables().forEach((el) => {
       if (!(el.id in data)) return;
       if (el.type === "checkbox") el.checked = !!data[el.id];
@@ -1019,7 +1119,8 @@
     if (typeof data.__customerEmail === "string") customerEmail = data.__customerEmail;
     if (typeof data.__shareId === "string") shareId = data.__shareId;
     if (typeof data.__savedSnapshot === "string") savedSnapshot = data.__savedSnapshot;
-    if (data.__markSaved) markSavedOnLoad = true;
+    // "__dirty: false" = submitted and unchanged since; take a new fingerprint, as the form's fields may have changed.
+    if (data.__markSaved || (savedSnapshot && data.__dirty === false)) markSavedOnLoad = true;
     if (data.__translated && typeof data.__translated === "object") translatedFor = data.__translated;
   }
   document.addEventListener("input", (e) => { if (e.target.matches("[data-save]")) save(); });
@@ -1203,8 +1304,8 @@
   }
   function customerName() {
     if (template === "gantry") return $("gVenue").value.replace(/\s+/g, " ").trim();
-    if (sel.value === "") return ""; // nothing chosen (Number("") would be 0, the first customer)
-    return sel.value === OTHER ? $("customerOther").value.trim() : ((customers[Number(sel.value)] || {}).name || "");
+    if (sel.value === "") return "";
+    return sel.value === OTHER ? $("customerOther").value.trim() : sel.value;
   }
   function reportFileName() {
     const gantry = template === "gantry";
@@ -1304,7 +1405,7 @@
       tabsCell.textContent = $(SECTION_TABS[sectionMode()][0]).textContent;
       tabsCell.classList.remove("sec-tabs-cell");
     }
-    copy.querySelectorAll(".sig-clear, .tap, .ref-cal, .mic, .missing").forEach((e) => e.classList.contains("missing") ? e.classList.remove("missing") : e.remove());
+    copy.querySelectorAll(".sig-clear, .tap, .ref-cal, .mic, .addr-pick, .missing").forEach((e) => e.classList.contains("missing") ? e.classList.remove("missing") : e.remove());
     copy.querySelectorAll("[id]").forEach((e) => e.removeAttribute("id"));
     return copy;
   }
@@ -1661,6 +1762,7 @@
     if (histModal.classList.contains("open")) renderHistory();
     sel.options[0].text = t("selectCustomer");
     sel.options[sel.options.length - 1].text = t("otherCustomer");
+    renderAddresses();
     langSel.parentElement.title = t("language");
     renderVisitors();
     document.querySelectorAll(".mic").forEach((b) => {
@@ -1977,6 +2079,7 @@
       // form (customer, dates, tabs, signatures, language) is set up the normal way.
       const draft = { signatures: d.signatures && typeof d.signatures === "object" ? d.signatures : {} };
       const tpl = templateOf(d);
+      if ("customer" in d && /^\d+$/.test(d.customer)) d.customer = d.customerName || d.customer;
       saveables(tpl).forEach((el) => { if (el.id in d) draft[el.id] = d[el.id]; });
       draft.__uid = r.report_uid;
       draft.__shareId = r.share_id || "";
@@ -2049,6 +2152,7 @@
       viewReport = body.report;
       const d = viewReport.data || {};
       showTemplate(templateOf(d));
+      if ("customer" in d) d.customer = customerValue(d.customer, d.customerName);
       saveables().forEach((el) => {
         if (el.type === "checkbox" || el.type === "radio") el.checked = !!d[el.id];
         else if (el.id in d) el.value = d[el.id] == null ? "" : d[el.id];

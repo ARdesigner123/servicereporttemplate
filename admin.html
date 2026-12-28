@@ -115,7 +115,7 @@
   const $ = (id) => document.getElementById(id);
   const PW_KEY = "mquest-admin-pw";
   const LANGS = { en: "English", zh: "中文", ms: "Malay", ta: "Tamil" };
-  const JOBS = { warranty: "Warranty", chargeable: "Chargeable", testing: "Testing", preventive: "Preventive", corrective: "Corrective" };
+  const JOBS = { warranty: "Warranty", chargeable: "Chargeable", testing: "Testing", installation: "New Installation", preventive: "Preventive", corrective: "Corrective" };
   const TEMPLATE_NAMES = { service: "Service Report", gantry: "Gantry Maintenance" };
   const templateName = (v) => TEMPLATE_NAMES[v] || TEMPLATE_NAMES.service; // older reports have no template saved
   const EN = (window.MQ_I18N && window.MQ_I18N.en) || {};

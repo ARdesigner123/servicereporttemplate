@@ -384,6 +384,7 @@
   html[lang="ta"] .sheet.pdf.gantry td, html[lang="ta"] .sheet.pdf.gantry th { font-size: 11px; padding: 2px 5px; }
   html[lang="ta"] .sheet.pdf.gantry .pf button { font-size: 10.5px; padding: 1px 3px; }
   html[lang="ta"] .sheet.pdf.gantry .g-sub { font-size: 10px; }
+  html[lang="ta"] .sheet.pdf.gantry td.g-lbl2 { font-size: 10px; padding: 2px 3px; }
   .sheet.pdf.gantry .sigpad img { max-height: 54px; }
   .sheet.pdf .g-remarks { margin: 8px 0 18px; }
   /* In the PDF the chosen result is bold and boxed; the other stays grey, like "Pass / Fail" on paper. */
@@ -451,7 +452,9 @@
     .g-list td { border: 0; height: auto; padding: 8px 10px; }
     .g-list td.sn { grid-area: sn; background: var(--gfill); font-weight: bold; padding: 8px 2px; }
     .g-list tr.g-cont { margin-top: -9px; border-top: 1px dashed #7f8ea3; border-top-left-radius: 0; border-top-right-radius: 0; }
-    .g-list tr.g-cont::before { content: ""; grid-area: sn; background: var(--gfill); }
+    /* The S/N strip beside a second line (8, 9) is a background, never a ::before: html2canvas copies
+       phone ::before boxes into the A4 PDF, where one more box in a row pushes its cells sideways. */
+    .g-list tr.g-cont { background: linear-gradient(to right, var(--gfill) 34px, transparent 34px); }
     .g-list td.test { grid-area: test; font-size: 14.5px; }
     .g-list td.res { grid-area: res; padding: 2px 10px 6px; }
     .g-list td.rem { grid-area: rem; border-top: 1px solid #dde3ea; padding: 4px 10px; }
